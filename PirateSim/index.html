@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PirateSim — Ocean</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+      canvas { display: block; }
+      #hud {
+        position: fixed; left: 12px; bottom: 12px; padding: 10px 12px;
+        font: 12px/1.5 system-ui, sans-serif; color: #e8f1f5;
+        background: rgba(5, 20, 30, 0.55); border-radius: 6px; pointer-events: none;
+        backdrop-filter: blur(4px);
+      }
+      #hud b { color: #ffd27a; }
+      #hud kbd {
+        font: 11px monospace; padding: 0 4px; border: 1px solid rgba(255,255,255,.35);
+        border-radius: 3px;
+      }
+      #hud.hidden { display: none; }
+      #shiphud {
+        position: fixed; right: 12px; bottom: 12px; width: 190px; padding: 10px 12px;
+        font: 12px/1.6 system-ui, sans-serif; color: #e8f1f5; pointer-events: none;
+        background: rgba(5, 20, 30, 0.55); border-radius: 6px; backdrop-filter: blur(4px);
+      }
+      #shiphud .row { display: flex; justify-content: space-between; }
+      #shiphud .row.weather { justify-content: center; margin-bottom: 4px; }
+      #shiphud { width: 220px; }
+      #shiphud b { color: #ffd27a; font-weight: 600; }
+      #shiphud b.reloading { color: #ff8a6a; }
+      #shiphud .compass {
+        position: relative; width: 56px; height: 56px; margin: 6px auto; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,.3);
+      }
+      #sh-windarrow {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 20px; color: #8fd3ff;
+      }
+      #shiphud .ship-icon {
+        position: absolute; left: 50%; top: 3px; transform: translateX(-50%);
+        font-size: 9px; color: #ffd27a;
+      }
+      #health {
+        position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: 340px;
+        padding: 8px 12px 10px; border-radius: 8px; pointer-events: none;
+        background: rgba(5, 20, 30, 0.6); backdrop-filter: blur(4px);
+        font: 12px/1.4 system-ui, sans-serif; color: #e8f1f5;
+      }
+      #health .top { display: flex; justify-content: space-between; margin-bottom: 5px; }
+      #health .top b { color: #ffd27a; letter-spacing: 0.08em; }
+      #health .bar {
+        height: 14px; border-radius: 7px; overflow: hidden;
+        background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      }
+      #health-fill {
+        height: 100%; width: 100%; border-radius: 7px;
+        background: linear-gradient(#5be08a, #2fa65a); transition: width 0.35s ease, background 0.35s;
+      }
+      #health.hit { animation: hit 0.6s ease; }
+      @keyframes hit {
+        0% { box-shadow: 0 0 0 0 rgba(255,79,216,0.0); transform: translateX(-50%) scale(1); }
+        20% { box-shadow: 0 0 24px 6px rgba(255,79,216,0.8); transform: translateX(-50%) scale(1.05); }
+        100% { box-shadow: 0 0 0 0 rgba(255,79,216,0); transform: translateX(-50%) scale(1); }
+      }
+      #boss {
+        position: fixed; top: 72px; left: 50%; transform: translateX(-50%); width: 420px;
+        padding: 6px 12px 9px; border-radius: 8px; pointer-events: none; display: none;
+        background: rgba(30, 5, 12, 0.65); backdrop-filter: blur(4px);
+        border: 1px solid rgba(255, 80, 100, 0.35);
+        font: 12px/1.4 system-ui, sans-serif; color: #ffe3e8;
+      }
+      #boss .top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+      #boss .top b { color: #ff7a8e; letter-spacing: 0.12em; }
+      #boss .bar {
+        position: relative; height: 12px; border-radius: 6px; overflow: hidden;
+        background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      }
+      #boss-lag, #boss-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+      #boss-lag { background: #ffd0d8; transition: width 0.8s ease 0.25s; }
+      #boss-fill { background: linear-gradient(#ff4a62, #a3122a); transition: width 0.15s; }
+      #boss.hit { animation: bosshit 0.35s ease; }
+      @keyframes bosshit {
+        30% { transform: translateX(-50%) translateY(2px) scale(1.03); border-color: #fff; }
+      }
+      #toast {
+        position: fixed; top: 128px; left: 50%; transform: translateX(-50%);
+        font: 600 14px system-ui, sans-serif; color: #ff9be8; text-shadow: 0 1px 4px #000;
+        opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+      }
+      #toast.show { opacity: 1; }
+      #wrecked {
+        position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+        flex-direction: column; gap: 8px; pointer-events: none;
+        font: 700 34px system-ui, sans-serif; color: #ff6b6b; text-shadow: 0 2px 10px #000;
+        background: radial-gradient(transparent 40%, rgba(60,0,10,0.55));
+      }
+      #wrecked small { font-size: 15px; font-weight: 500; color: #f3dede; }
+      #flash {
+        position: fixed; inset: 0; pointer-events: none; opacity: 0;
+        background: radial-gradient(rgba(255,120,230,0.35), rgba(255,79,216,0.15));
+        mix-blend-mode: screen;
+      }
+          #health.repairing #health-fill { animation: repairPulse 1.2s ease-in-out infinite; }
+      @keyframes repairPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35) saturate(1.2); } }
+      /* loading screen: shown until the first textures/models are in (main.js) */
+      #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 14px; background: radial-gradient(ellipse at 50% 40%, #1d3550, #08121d 70%); color: #f3d9a4; font: 600 18px Georgia, serif;
+        transition: opacity 0.5s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading .bar { width: min(320px, 70vw); height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
+      #loading .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #d9a441, #f6d58a); transition: width 0.2s; }
+      #loading small { color: #9fb6c9; font: 13px system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div id="loading"><div>PirateSim</div><div class="bar"><i id="loading-bar"></i></div><small id="loading-text">Loading…</small></div>
+    <div id="flash"></div>
+    <div id="health">
+      <div class="top"><b>HULL</b><span id="health-text">100%</span></div>
+      <div class="bar"><div id="health-fill"></div></div>
+    </div>
+    <div id="boss">
+      <div class="top"><b>SEA SERPENT</b><span id="boss-text">100 / 100</span></div>
+      <div class="bar"><div id="boss-lag"></div><div id="boss-fill"></div></div>
+    </div>
+    <div id="toast"></div>
+    <div id="wrecked">Ship wrecked!<small>Press Enter to repair</small></div>
+    <div id="hud">
+      Camera: <b id="mode">Follow ship</b><br />
+      <span id="help-follow">
+        <kbd>W</kbd>/<kbd>S</kbd> more / less sail · <kbd>A</kbd>/<kbd>D</kbd> steer<br />
+        <kbd>Q</kbd> fire port (left) · <kbd>E</kbd> fire starboard (right)<br />
+        Drag: look around ship · Wheel: zoom
+      </span>
+      <span id="help-orbit" style="display:none">
+        Drag: rotate · Right-drag: pan · Wheel: zoom<br />
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · <kbd>Shift</kbd> fast
+      </span>
+      <span id="help-fly" style="display:none">
+        Click to capture mouse · Mouse: look · <kbd>Esc</kbd> release<br />
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly · <kbd>Q</kbd>/<kbd>E</kbd> down/up · <kbd>Shift</kbd> fast
+      </span><br />
+      <span id="help-sub" style="display:none"><kbd>Z</kbd> dive · <kbd>X</kbd> surface (<kbd>PgDn</kbd>/<kbd>PgUp</kbd>) · <kbd>Q</kbd>/<kbd>E</kbd> torpedoes<br /></span>
+      <span id="help-burst" style="display:none">hold <kbd>G</kbd> charge Storm Leap · release to launch<br /></span>
+      <span id="help-fire" style="display:none"><kbd>G</kbd> snake fire breath (serpents scorch everything ahead)<br /></span>
+      <span id="help-heart" style="display:none"><kbd>V</kbd> Love Beam hearts (petrify the target 3s)<br /></span>
+      <span id="help-sunfire" style="display:none"><kbd>V</kbd> Sunfire Cannon (beam from the lion's mouth)<br /></span>
+      <span id="help-bow" style="display:none"><kbd>V</kbd> bow cannon (huge exploding cannonball)<br /></span>
+      <span id="help-aura" style="display:none"><kbd>V</kbd> Dread Aura (stuns ships nearby)<br /></span>
+      <span id="help-soul" style="display:none"><kbd>V</kbd> Soul Siphon (steal 15% life from the nearest enemy)<br /></span>
+      <span id="help-blackhole" style="display:none"><kbd>V</kbd> Black Hole (drag every ship within 100 m toward you, 15%)<br /></span>
+      <span id="help-room" style="display:none"><kbd>V</kbd> Tide Grip (lift every ship within 100 m and drop it, 15%)<br /></span>
+      Ship (any camera): <kbd>↑</kbd><kbd>↓</kbd> sail · <kbd>←</kbd><kbd>→</kbd> steer · <kbd>,</kbd>/<kbd>.</kbd> fire<br />
+      <span id="help-world"><kbd>T</kbd> change weather · <kbd>M</kbd> sea monster · <kbd>B</kbd> fish burst<br /></span><span id="help-battle" style="display:none"><kbd>Tab</kbd> scoreboard · <kbd>Esc</kbd> menu<br /></span> <kbd>C</kbd> cycle camera · <kbd>F</kbd> fly · <kbd>R</kbd> reset camera · <kbd>H</kbd> hide help
+    </div>
+    <div id="shiphud">
+      <div class="row weather"><b id="sh-weather">—</b></div>
+      <div class="row"><span>Speed</span><b id="sh-speed">0.0 kn</b></div>
+      <div class="row"><span id="sh-sails-label">Sails</span><b id="sh-sails">half</b></div>
+      <div class="row" id="sh-depth-row" style="display:none"><span>Depth</span><b id="sh-depth">surfaced</b></div>
+      <div class="row" id="sh-burst-row" style="display:none"><span id="sh-burst-label">Storm Leap</span><b id="sh-burst">ready</b></div>
+      <div class="row" id="sh-heart-row" style="display:none"><span id="sh-heart-label">Love Beam</span><b id="sh-heart">ready</b></div>
+      <div class="row"><span>Rudder</span><b id="sh-rudder">0°</b></div>
+      <div class="row"><span>Wind</span><b id="sh-wind">—</b></div>
+      <div class="compass" title="Wind relative to the ship (bow = up)">
+        <div class="ship-icon">▲ bow</div>
+        <div id="sh-windarrow">↓</div>
+      </div>
+      <div class="row"><span>Port guns</span><b id="sh-port">ready</b></div>
+      <div class="row"><span>Starboard guns</span><b id="sh-star">ready</b></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

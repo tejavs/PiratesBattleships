@@ -1,0 +1,23 @@
+{
+  "name": "pirate-sim",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "textures": "python tools/gen_textures.py",
+    "start": "node server/index.js",
+    "build:itch": "vite build --mode itch && node tools/zip-dist.mjs"
+  },
+  "dependencies": {
+    "lil-gui": "^0.21.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "vite": "^8.4.0"
+  }
+}

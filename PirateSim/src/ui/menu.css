@@ -1,0 +1,142 @@
+#menu {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.05) 30%, rgba(2,8,14,0.72));
+  font: 15px/1.45 system-ui, sans-serif; color: #f3e9d2;
+}
+#menu.hidden, #pause.hidden, #scoreboard.hidden { display: none; }
+.menu-card {
+  width: min(560px, 92vw); padding: 26px 30px 24px; border-radius: 14px;
+  background: linear-gradient(rgba(28, 18, 10, 0.88), rgba(14, 9, 5, 0.92));
+  border: 1px solid rgba(255, 210, 122, 0.35);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.4);
+  backdrop-filter: blur(6px);
+}
+.menu-title { text-align: center; margin-bottom: 18px; }
+.menu-title h1 {
+  margin: 0; font: 700 54px/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.04em;
+  color: #ffd27a; text-shadow: 0 3px 0 #6b2a12, 0 8px 24px rgba(0,0,0,0.6);
+}
+.menu-title p { margin: 6px 0 0; color: #d8c39a; font-style: italic; }
+.menu-card h2 { margin: 0 0 14px; font: 700 24px Georgia, serif; color: #ffd27a; }
+.menu-btn {
+  display: block; width: 100%; margin: 10px 0; padding: 13px 16px; border-radius: 9px; cursor: pointer;
+  font: 600 17px system-ui, sans-serif; color: #2a1606; border: 0;
+  background: linear-gradient(#ffe3a3, #e9b04f); box-shadow: 0 3px 0 #8a5312;
+  transition: transform 0.08s, filter 0.15s;
+}
+.menu-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.menu-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a5312; }
+.menu-btn.secondary { background: linear-gradient(#5a4430, #3e2c1c); color: #f3e9d2; box-shadow: 0 3px 0 #1c120a; }
+.menu-btn.red { background: linear-gradient(#ff8a7a, #c4382a); color: #fff; box-shadow: 0 3px 0 #6e1a10; }
+.menu-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.menu-row { display: flex; gap: 10px; }
+.menu-row .menu-btn { flex: 1; }
+.menu-field { margin: 10px 0; }
+.menu-field label { display: block; font-size: 13px; color: #d8c39a; margin-bottom: 4px; }
+.menu-field input[type=text] {
+  width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 8px; font: 600 17px system-ui;
+  background: rgba(0,0,0,0.35); color: #fff; border: 1px solid rgba(255,210,122,0.35); outline: none;
+}
+.menu-field input[type=text]:focus { border-color: #ffd27a; }
+#join-code { text-transform: uppercase; letter-spacing: 0.35em; text-align: center; font-size: 26px; }
+.menu-error { color: #ff8a7a; min-height: 20px; font-size: 14px; }
+.menu-hint { color: #bfae8a; font-size: 13px; }
+.room-code {
+  text-align: center; margin: 4px 0 12px; padding: 10px; border-radius: 10px;
+  background: rgba(0,0,0,0.35); border: 1px dashed rgba(255,210,122,0.45);
+}
+.room-code b.code { display: block; font: 700 40px/1.1 ui-monospace, Consolas, monospace; letter-spacing: 0.3em; color: #ffd27a; }
+.room-code small b { color: #ffd27a; user-select: all; }
+.room-code small { color: #bfae8a; }
+.lobby-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
+.players { list-style: none; margin: 0; padding: 0; }
+.players li {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; margin-bottom: 4px;
+  background: rgba(255,255,255,0.05);
+}
+.players .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.players .you { color: #bfae8a; font-size: 12px; }
+.mods .mod { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.mods select, .mods input[type=checkbox] { accent-color: #e9b04f; }
+.mods select {
+  background: rgba(0,0,0,0.4); color: #f3e9d2; border: 1px solid rgba(255,210,122,0.35);
+  border-radius: 6px; padding: 3px 6px; font-size: 13px;
+}
+.mods :disabled { opacity: 0.75; }
+.section-label { font-size: 12px; letter-spacing: 0.12em; color: #bfae8a; text-transform: uppercase; margin-bottom: 6px; }
+#pause {
+  position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center;
+  background: rgba(2,8,14,0.55); font: 15px system-ui, sans-serif; color: #f3e9d2;
+}
+#pause .menu-card { width: min(380px, 90vw); }
+#scoreboard {
+  position: fixed; top: 140px; left: 50%; transform: translateX(-50%); z-index: 40;
+  min-width: 360px; padding: 14px 18px; border-radius: 10px; pointer-events: none;
+  background: rgba(10, 6, 3, 0.82); border: 1px solid rgba(255,210,122,0.35);
+  font: 14px system-ui, sans-serif; color: #f3e9d2;
+}
+.score-table { width: 100%; border-collapse: collapse; }
+.score-table th { text-align: left; font-size: 12px; color: #bfae8a; font-weight: 600; padding: 4px 6px; }
+.score-table td { padding: 5px 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+.score-table td.num, .score-table th.num { text-align: right; }
+.ship-pick {
+  display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; padding: 10px;
+  border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,210,122,0.25);
+}
+.ship-pick .arrow {
+  flex: none; width: 40px; height: 52px; border-radius: 8px; border: 0; cursor: pointer;
+  background: linear-gradient(#5a4430, #3e2c1c); color: #ffd27a; font-size: 18px;
+}
+.ship-pick .arrow:hover { filter: brightness(1.2); }
+.ship-name { flex: 1; text-align: center; }
+.ship-name small { display: block; font-size: 11px; letter-spacing: 0.12em; color: #bfae8a; }
+.ship-name b { display: block; font: 700 24px Georgia, serif; color: #ffd27a; }
+.ship-name span { display: block; font-size: 13px; color: #d8c39a; }
+.players .ship-tag { margin-left: auto; font-size: 12px; color: #bfae8a; font-style: italic; }
+.ship-select {
+  width: 100%; padding: 6px 8px; border-radius: 6px; font-size: 14px;
+  background: rgba(0,0,0,0.4); color: #f3e9d2; border: 1px solid rgba(255,210,122,0.35);
+}
+.winner { text-align: center; font: 700 30px Georgia, serif; color: #ffd27a; margin: 4px 0 14px; }
+
+/* wide screens: menu on the left, the chosen ship sails on the right */
+@media (min-aspect-ratio: 4/3) and (min-width: 900px) {
+  #menu { justify-content: flex-start; padding-left: 5vw; }
+}
+
+/* bots in the lobby */
+.players .bot-ship { margin-left: auto; max-width: 118px; font-size: 12px; background: #2a2118; color: #f1e4c6; border: 1px solid #5c4a32; border-radius: 4px; padding: 2px 4px; }
+.players .bot-x { margin-left: 6px; background: none; border: none; color: #e08a7a; cursor: pointer; font-size: 14px; }
+.menu-btn.small { margin-top: 8px; padding: 6px 12px; font-size: 13px; width: 100%; }
+.players li { white-space: nowrap; }
+
+/* ---------- out of the round: solo sunk screen + spectate bar */
+#outui { position: fixed; z-index: 44; font: 15px/1.45 system-ui, sans-serif; color: #f3e9d2; }
+#outui.hidden { display: none !important; } /* beats #outui.choose / .spectate, which set display */
+#outui.choose { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(40, 4, 10, 0.45); }
+#outui.choose .menu-card { width: min(440px, 92vw); }
+#outui .takeover-list { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; }
+#outui .takeover {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border-radius: 8px; cursor: pointer; text-align: left; color: #f3e9d2;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 210, 122, 0.25); font: 15px system-ui, sans-serif;
+}
+#outui .takeover:hover { background: rgba(255, 210, 122, 0.16); border-color: #ffd27a; }
+#outui .takeover small { color: #bfae8a; }
+#outui .dot { width: 12px; height: 12px; border-radius: 50%; }
+#outui.spectate {
+  left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 14px 8px; border-radius: 12px; min-width: 340px;
+  background: rgba(14, 9, 5, 0.82); border: 1px solid rgba(255, 210, 122, 0.35); box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+#outui .spec-bar { display: flex; align-items: center; gap: 12px; }
+#outui .spec-name { display: flex; flex-direction: column; align-items: center; min-width: 220px; }
+#outui .spec-name small { font-size: 11px; letter-spacing: 0.12em; color: #bfae8a; }
+#outui .spec-name b { font: 700 20px Georgia, serif; }
+#outui .spec-name span { font-size: 13px; color: #d8c39a; }
+#outui .arrow {
+  width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 16px; color: #2a1606; border: 0;
+  background: linear-gradient(#ffe3a3, #e9b04f); box-shadow: 0 2px 0 #8a5312;
+}
+#outui .spec-actions { display: flex; gap: 8px; }
+#outui .menu-btn.small { width: auto; margin: 2px 0; padding: 7px 12px; font-size: 14px; }
