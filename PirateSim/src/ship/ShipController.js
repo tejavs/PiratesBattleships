@@ -190,7 +190,9 @@ export class ShipController {
   }
 
   update(dt) {
-    const p = this.params;
+    // a ship type may bring its own handling (the race skiff is far nimbler than a galleon)
+    const hd = this.ship.def?.handling;
+    const p = hd ? { ...this.params, ...hd } : this.params;
     const k = this.keys;
     if (this.frozen > 0) {
       this.frozen = Math.max(0, this.frozen - dt);
@@ -216,11 +218,14 @@ export class ShipController {
 
     // --- wind and speed (submarines run on engines: throttle only, no wind)
     const sub = !!this.ship.def?.submarine;
+    const racer = !!this.ship.def?.racer; // engines + sail: throttle drives it, a fair wind helps a little
+    this.boost = Math.max(0, (this.boost ?? 0) - dt / (this.boostTime || 1));
+    this.ship.boost = this.boost;
     const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
     const wind = this.windVector();
     const angle = Math.acos(THREE.MathUtils.clamp(fwd.dot(wind), -1, 1)) / DEG; // 0 = wind from astern
     const eff = sub ? 1 : ShipController.efficiency(angle);
-    this.pointOfSail = sub ? 'engines' : ShipController.pointName(angle);
+    this.pointOfSail = sub ? 'engines' : racer ? (this.boost > 0 ? 'boost!' : 'engines') : ShipController.pointName(angle);
     this.efficiency = eff;
 
     // --- depth (submarines): hold dive / rise; a wreck floats up
@@ -244,9 +249,12 @@ export class ShipController {
     }
 
     const hardOver = Math.abs(this.rudder) / p.maxRudder;
-    const target = (sub ? p.subSpeed * (this.depth > 3 ? 0.85 : 1) : p.maxSpeed * eff * p.windStrength) * this.sail * p.speedFactor
+    const drive = sub ? p.subSpeed * (this.depth > 3 ? 0.85 : 1)
+      : racer ? p.maxSpeed * (0.82 + 0.18 * eff) * (1 + (p.boostSpeed ?? 0.7) * Math.min(1, this.boost * 3))
+        : p.maxSpeed * eff * p.windStrength;
+    const target = drive * this.sail * p.speedFactor * (this.trackFactor ?? 1) // race: rough water off the track
       * (1 - p.turnDrag * hardOver);                // the rudder drags: a hard turn bleeds speed
-    const accel = target > this.speed ? p.accel : p.decel;
+    const accel = target > this.speed ? p.accel * (this.boost > 0 ? 2.5 : 1) : p.decel;
     this.speed += (target - this.speed) * (1 - Math.exp(-dt * accel));
 
     // --- turning (needs water flowing past the rudder; some steerage even when slow, so you can
@@ -262,7 +270,7 @@ export class ShipController {
 
     // --- visuals on the ship
     this.ship.heel = THREE.MathUtils.clamp(this.yawRate * this.speed * 0.035, -0.12, 0.12);
-    if (!sub) this.ship.setSailAmount(this.sail);
+    if (!sub) this.ship.setSailAmount(racer ? 1 : this.sail); // the skiff's sail stays set
     this.ship.setRudder(this.rudder * DEG);
     // flags stream with the wind, in ship-local terms
     let local = Math.atan2(wind.x, wind.z) - this.heading;

@@ -119,6 +119,7 @@ export class RemoteShip {
     this.ship.setWind(windLocal(this.ship.rotation.y), 1);
     this.ship.heel = s.heel ?? 0;
     this.health = s.hp ?? 100;
+    this.raceProgress = s.rp ?? 0; // race: gates passed
     this.ship.health = this.health;
     this.sink += ((s.sink ?? 0) - this.sink) * Math.min(1, dt * 4);
     this.ship.sink = this.sink;
@@ -134,6 +135,7 @@ export class RemoteShip {
   }
 
   dispose(scene) {
+    this.ship.parts.dispose?.();
     scene.remove(this.ship);
     this.tex.dispose();
   }

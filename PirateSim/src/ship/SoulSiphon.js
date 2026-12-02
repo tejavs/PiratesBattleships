@@ -15,7 +15,7 @@ export class SoulSiphon {
   constructor({ scene, ship, controller, effects, fish }) {
     Object.assign(this, { scene, ship, controller, effects, fish });
     this.params = {
-      cooldown: 20,     // seconds, restarts after every use
+      cooldown: 16,     // seconds, restarts after every use
       range: 170,       // metres
       steal: 15,        // % hull taken from a ship (and healed)
       monsterSteal: 10, // monster health taken (heals `steal` %)

@@ -65,7 +65,7 @@ export class BlackHole {
   constructor({ scene, ship, controller, effects, fish, waves }) {
     Object.assign(this, { scene, ship, controller, effects, fish, waves });
     this.params = {
-      cooldown: 30,     // seconds, restarts after every use
+      cooldown: 24,     // seconds, restarts after every use
       charge: 0.8,      // darkness gathering round the ship
       spread: 0.7,      // seconds for the vortex to reach full size
       duration: 4.5,    // seconds of pull

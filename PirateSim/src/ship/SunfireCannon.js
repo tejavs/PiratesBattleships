@@ -12,7 +12,7 @@ export class SunfireCannon {
   constructor({ scene, ship, controller, effects, fish }) {
     Object.assign(this, { scene, ship, controller, effects, fish });
     this.params = {
-      cooldown: 30,       // seconds, restarts after every use
+      cooldown: 24,       // seconds, restarts after every use
       extend: 0.9,        // jaw opens, barrel slides out
       charge: 1.3,        // energy gathers at the muzzle
       fire: 1.5,          // beam time

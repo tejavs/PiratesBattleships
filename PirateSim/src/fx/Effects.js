@@ -71,12 +71,13 @@ export class Effects {
   }
 
   /** owner: who fired it ('local' or a player id) - used for multiplayer hit detection. */
-  fireBall(pos, dir, carrier, speed = 75, owner = 'local', { big = false } = {}) {
+  fireBall(pos, dir, carrier, speed = 75, owner = 'local', { big = false, heavy = false } = {}) {
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
     mesh.position.copy(pos);
     if (big) mesh.scale.setScalar(4.5); // the Crimson Sovereign's bow cannon
+    else if (heavy) mesh.scale.setScalar(2.2); // the Iron Admiral's bow battery shells
     this.scene.add(mesh);
-    this.balls.push({ mesh, vel: dir.clone().multiplyScalar(speed).add(carrier), age: 0, owner, big });
+    this.balls.push({ mesh, vel: dir.clone().multiplyScalar(speed).add(carrier), age: 0, owner, big, heavy });
   }
 
   /** Fiery explosion: flash, fireballs, debris, smoke (big cannonball impact). */
@@ -193,6 +194,7 @@ export class Effects {
       if (hit) {
         if (b.heart) this.heartBurst(b.mesh.position);
         if (b.big) { this.bigBlast(b.mesh.position); this.onBigImpact?.(b.mesh.position.clone(), b); }
+        if (b.heavy) this.bigBlast(b.mesh.position, 0.45);
         this.scene.remove(b.mesh);
         this.balls.splice(i, 1);
         continue;
@@ -221,6 +223,8 @@ export class Effects {
           this.splash(at, 2.6);
           this.bigBlast(at, 0.8);
           this.onBigImpact?.(at, b);
+        } else if (b.heavy && p.y < water + 1) {
+          this.splash(new THREE.Vector3(p.x, water, p.z), 1.6);
         } else if (p.y < water + 1) this.splash(new THREE.Vector3(p.x, water, p.z));
         this.scene.remove(b.mesh);
         this.balls.splice(i, 1);

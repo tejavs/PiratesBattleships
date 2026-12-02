@@ -16,6 +16,12 @@ import { buildSovereign } from './sovereign/buildSovereign.js';
 import { buildViper } from './viper/buildViper.js';
 import { buildMelody } from './melody/buildMelody.js';
 import { buildRequiem } from './requiem/buildRequiem.js';
+import { buildWarden } from './warden/buildWarden.js';
+import { buildSkiff } from './skiff/buildSkiff.js';
+import { buildFrost } from './frost/buildFrost.js';
+import { buildTrike } from './trike/buildTrike.js';
+import { buildDinghy } from './dinghy/buildDinghy.js';
+import { buildRaft } from './raft/buildRaft.js';
 import { SerpentTeam } from './serpents.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -125,6 +131,7 @@ export class PirateShip extends THREE.Group {
     this.type = def.id;
     this.def = def;
     // clear the old ship (shared model geometry is left alone)
+    this.parts?.dispose?.(); // things a ship keeps outside its body (the Frost Cycle's ice road)
     for (const child of [...this.body.children]) {
       child.traverse((o) => { if (o.isMesh && !o.userData.sharedGeometry) o.geometry.dispose(); });
       this.body.remove(child);
@@ -144,6 +151,12 @@ export class PirateShip extends THREE.Group {
     else if (def.builder === 'viper') buildViper(this);
     else if (def.builder === 'melody') buildMelody(this);
     else if (def.builder === 'requiem') buildRequiem(this);
+    else if (def.builder === 'warden') buildWarden(this);
+    else if (def.builder === 'skiff') buildSkiff(this);
+    else if (def.builder === 'frost') buildFrost(this);
+    else if (def.builder === 'trike') buildTrike(this);
+    else if (def.builder === 'dinghy') buildDinghy(this);
+    else if (def.builder === 'raft') buildRaft(this);
     else this.#buildTempest();
     // sea serpents harnessed to the bow (they swim harder the faster the ship goes)
     if (def.serpents) {
@@ -639,6 +652,7 @@ export class PirateShip extends THREE.Group {
   // ================================================================ runtime API
   /** 0 = sails furled up to the yards, 1 = fully set. */
   setSailAmount(a) {
+    if (this.def?.racer) a = 1; // the skiff runs on its engines: its one sail stays set
     this.sailAmount = THREE.MathUtils.clamp(a, 0, 1);
     const k = 0.06 + 0.94 * this.sailAmount;
     for (const { rig, uniform } of this.parts.sails) {
@@ -775,6 +789,17 @@ export class PirateShip extends THREE.Group {
       bc.kick = Math.max(0, bc.kick - dt * 1.4);
       const k = bc.kick > 0.85 ? (1 - bc.kick) / 0.15 : bc.kick / 0.85; // snap back, ease forward
       bc.group.position.copy(bc.base).addScaledVector(bc.axis, -1.4 * k);
+    }
+
+    // --- ship-specific animation (the skiff's fans, exhaust flames and captain)
+    this.parts.animate?.(dt, time, waves);
+
+    // --- bow battery kick (Iron Admiral): each chaser slides back along the ship and eases forward
+    for (const g of this.parts.bowBattery ?? []) {
+      if (g.kick <= 0) continue;
+      g.kick = Math.max(0, g.kick - dt * 1.6);
+      const k = g.kick > 0.85 ? (1 - g.kick) / 0.15 : g.kick / 0.85;
+      g.group.position.copy(g.base).z -= 0.9 * k;
     }
 
     // --- cannon recoil

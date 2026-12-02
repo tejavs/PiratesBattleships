@@ -8,6 +8,12 @@ const COLORS = ['#ffd27a', '#7ad7ff', '#ff7a9a', '#9cff7a', '#c79bff', '#ffa35c'
 const MAX_PLAYERS = 8; // humans + bots
 const BOT_NAMES = ['Kidd', 'Morgan', 'Teach', 'Bonny', 'Rackham', 'Drake', 'Flint', 'Vane', 'Avery', 'Roberts', 'Silver', 'Read'];
 const SPAWN_RADIUS = 170;
+// race mode: one-man ships only (keep in step with `racer: true` in src/ship/shipTypes.js);
+// anyone on another ship is put in the first one for the race
+const RACE_SHIPS = ['skiff', 'frost', 'trike', 'dinghy', 'raft'];
+const RACE_SHIP = RACE_SHIPS[0];
+const racerShip = (p) => { if (!RACE_SHIPS.includes(p.ship)) { if (!p.pick) p.pick = p.ship; p.ship = RACE_SHIP; } };
+const RACE_GRACE_MS = 60_000;   // after the winner crosses, the others get this long to finish
 // abuse limits (a public server): env vars override
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
 const MSG_RATE = 200;        // messages per second a socket may send on average (a host with 7 bots sends ~130)
@@ -35,7 +41,7 @@ export function createRoomServer({ log = () => {} } = {}) {
     settings: room.settings,
     started: room.started,
     startTime: room.startTime,
-    players: [...room.players.values()].map(({ id, name, color, score, deaths, ship, bot, out }) => ({ id, name, color, score, deaths, ship, bot: !!bot, out: !!out })),
+    players: [...room.players.values()].map(({ id, name, color, score, deaths, ship, bot, out, place, raceTime }) => ({ id, name, color, score, deaths, ship, bot: !!bot, out: !!out, place: place ?? null, raceTime: raceTime ?? null })),
   });
   const newCode = () => {
     let c;
@@ -51,7 +57,27 @@ export function createRoomServer({ log = () => {} } = {}) {
     return { x, z, h: Math.atan2(-x, -z) + Math.PI / 2 };
   };
 
+  /** Race: a starting grid behind the start line (origin, facing +Z), four abreast. */
+  const gridFor = (i) => ({ x: ((i % 4) - 1.5) * 13, z: -22 - Math.floor(i / 4) * 24, h: 0 });
+
   const lastStanding = (room) => (room.settings?.mode ?? 'last') === 'last';
+  const isRace = (room) => room.settings?.mode === 'race';
+
+  /** End a round: put race skiffs back to everyone's own ship. */
+  function endRound(room, msg) {
+    room.started = false;
+    clearTimeout(room.raceTimer);
+    for (const p of room.players.values()) if (p.pick) { p.ship = p.pick; p.pick = null; }
+    broadcast(room, { t: 'end', ...msg });
+    broadcast(room, roomInfo(room));
+  }
+
+  /** Race: end once every racer still in the room has crossed the line. */
+  function checkRaceDone(room) {
+    if (!room.started || !isRace(room)) return;
+    const ps = [...room.players.values()];
+    if (ps.length && ps.every((p) => p.place)) endRound(room, { winner: ps.find((p) => p.place === 1)?.id ?? null, reason: 'race' });
+  }
   const livesOf = (room) => Math.max(1, Number(room.settings?.lives) || 1);
 
   /** Last ship standing: end the round when at most one ship is still in it. */
@@ -59,9 +85,7 @@ export function createRoomServer({ log = () => {} } = {}) {
     if (!room.started || !lastStanding(room) || room.entrants < 2) return;
     const alive = [...room.players.values()].filter((p) => !p.out);
     if (alive.length > 1) return;
-    room.started = false;
-    broadcast(room, { t: 'end', winner: alive[0]?.id ?? null, reason: 'last' });
-    broadcast(room, roomInfo(room));
+    endRound(room, { winner: alive[0]?.id ?? null, reason: 'last' });
   }
 
   function leave(me) {
@@ -79,6 +103,7 @@ export function createRoomServer({ log = () => {} } = {}) {
     broadcast(room, { t: 'left', id: me.id, name: me.name });
     broadcast(room, roomInfo(room));
     checkLastStanding(room);
+    checkRaceDone(room);
   }
 
   function join(me, room) {
@@ -90,8 +115,10 @@ export function createRoomServer({ log = () => {} } = {}) {
     me.room = room;
     room.players.set(me.id, me);
     broadcast(room, roomInfo(room));
-    if (room.started) { // late join: drop straight into the battle
-      send(me.ws, { t: 'start', startTime: room.startTime, settings: room.settings, spawns: { [me.id]: spawnFor(Math.random() * 8, 8) }, spectate: me.out });
+    if (room.started && isRace(room)) { racerShip(me); me.place = null; me.raceTime = null; }
+    if (room.started) { // late join: drop straight into the battle (a race: at the back of the grid)
+      const sp = isRace(room) ? gridFor(room.players.size + 3) : spawnFor(Math.random() * 8, 8);
+      send(me.ws, { t: 'start', startTime: room.startTime, settings: room.settings, spawns: { [me.id]: sp }, spectate: me.out });
     }
   }
 
@@ -171,6 +198,7 @@ export function createRoomServer({ log = () => {} } = {}) {
             room.players.delete(bot.id);
             broadcast(room, { t: 'left', id: bot.id, name: bot.name });
             broadcast(room, roomInfo(room));
+            checkRaceDone(room);
           }
           break;
         }
@@ -194,9 +222,15 @@ export function createRoomServer({ log = () => {} } = {}) {
             room.started = true;
             room.startTime = Date.now();
             const ps = [...room.players.values()];
-            ps.forEach((p) => { p.score = 0; p.deaths = 0; p.out = false; });
+            ps.forEach((p) => { p.score = 0; p.deaths = 0; p.out = false; p.place = null; p.raceTime = null; });
             room.entrants = ps.length;
-            const spawns = Object.fromEntries(ps.map((p, i) => [p.id, spawnFor(i, ps.length)]));
+            room.finishers = 0;
+            clearTimeout(room.raceTimer);
+            const race = isRace(room);
+            if (race) ps.forEach(racerShip);
+            else ps.forEach((p) => { if (p.pick) { p.ship = p.pick; p.pick = null; } });
+            const order = race ? [...ps].sort(() => Math.random() - 0.5) : ps; // random grid order
+            const spawns = Object.fromEntries(order.map((p, i) => [p.id, race ? gridFor(i) : spawnFor(i, ps.length)]));
             broadcast(room, roomInfo(room));
             broadcast(room, { t: 'start', startTime: room.startTime, settings: room.settings, spawns });
           }
@@ -215,29 +249,41 @@ export function createRoomServer({ log = () => {} } = {}) {
           break;
         }
         case 'end': // host ends the battle -> back to lobby
-          if (isHost) {
-            room.started = false;
-            broadcast(room, { t: 'end', winner: msg.winner ?? null });
-            broadcast(room, roomInfo(room));
-          }
+          if (isHost) endRound(room, { winner: msg.winner ?? null });
           break;
+        case 'finish': { // race: a racer (or the host for its bot) crossed the finish line
+          if (!room?.started || !isRace(room)) break;
+          const racer = botOf(msg.as) ?? me;
+          if (racer.place) break;
+          racer.place = ++room.finishers;
+          racer.raceTime = Math.max(0, Number(msg.time) || 0);
+          racer.score = Math.max(0, room.players.size - racer.place + 1); // points: 1st gets the most
+          broadcast(room, { t: 'finish', id: racer.id, place: racer.place, time: racer.raceTime });
+          broadcast(room, roomInfo(room));
+          if (racer.place === 1) { // the clock starts for everyone else
+            room.raceTimer = setTimeout(() => {
+              if (!room.started || !isRace(room)) return;
+              endRound(room, { winner: racer.id, reason: 'race' });
+            }, RACE_GRACE_MS);
+          }
+          checkRaceDone(room);
+          break;
+        }
         case 'sunk': { // victim reports being sunk (the host reports for its bots); credit the attacker
           if (!room) break;
           const victim = botOf(msg.as) ?? me;
           if (victim.out) break;
           victim.deaths++;
           const killer = room.players.get(msg.by);
-          if (killer && killer.id !== victim.id) killer.score++;
+          if (killer && killer.id !== victim.id && !isRace(room)) killer.score++; // race points come from finishing
           if (lastStanding(room) && room.started && victim.deaths >= livesOf(room)) victim.out = true; // eliminated
           const alive = [...room.players.values()].filter((p) => !p.out).length;
           broadcast(room, { t: 'sunk', id: victim.id, by: msg.by ?? null, out: !!victim.out, alive });
           broadcast(room, roomInfo(room));
           if (lastStanding(room)) { checkLastStanding(room); break; }
           const limit = room.settings?.scoreLimit ?? 0;
-          if (killer && limit > 0 && killer.score >= limit && room.started) {
-            room.started = false;
-            broadcast(room, { t: 'end', winner: killer.id });
-            broadcast(room, roomInfo(room));
+          if (killer && limit > 0 && killer.score >= limit && room.started && !isRace(room)) {
+            endRound(room, { winner: killer.id });
           }
           break;
         }

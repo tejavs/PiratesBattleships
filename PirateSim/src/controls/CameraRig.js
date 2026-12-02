@@ -107,8 +107,10 @@ export class CameraRig {
     if (this.target && this.mode !== 'orbit') {
       if (this.mode === 'fly') this.setMode('follow');
       const t = this.target;
-      const off = FOLLOW_OFFSET.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), t.rotation.y);
-      this.orbit.target.copy(t.position).setY(FOLLOW_HEIGHT);
+      // small boats (the race skiff) get the camera closer in; galleons keep the full offset
+      const k = THREE.MathUtils.clamp((t.hull?.halfLength ?? 14) / 14, 0.24, 1);
+      const off = FOLLOW_OFFSET.clone().multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), t.rotation.y);
+      this.orbit.target.copy(t.position).setY(FOLLOW_HEIGHT * Math.max(k, 0.5));
       this.camera.position.copy(t.position).add(off);
       this.#syncFollow();
     } else {

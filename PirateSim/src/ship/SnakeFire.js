@@ -13,7 +13,7 @@ export class SnakeFire {
     Object.assign(this, { scene, ship, controller, effects, fish });
     this.params = {
       duration: 3,       // seconds of fire
-      cooldown: 18,      // seconds, restarts after every use
+      cooldown: 14,      // seconds, restarts after every use
       range: 65,         // metres
       halfAngle: 24,     // degrees
       shipDps: 6,        // % hull per second to a ship in the flames

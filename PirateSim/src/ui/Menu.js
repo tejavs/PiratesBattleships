@@ -1,11 +1,12 @@
 import './menu.css';
 import { DEFAULT_SETTINGS } from '../game/Multiplayer.js';
-import { SHIP_TYPES, shipType } from '../ship/shipTypes.js';
+import { shipType, BOT_SHIP, RACE_SHIPS, BATTLE_SHIPS, raceBotShip } from '../ship/shipTypes.js';
+import { TRACKS } from '../game/RaceCourse.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MOD_FIELDS = [
-  { key: 'weather', label: 'Weather', type: 'select', options: { clear: 'Clear skies', thunder: 'Thunderstorm', candy: 'Cotton Candy Storm', fish: 'Fish Storm' } },
+  { key: 'weather', label: 'Weather', type: 'select', options: { clear: 'Clear skies', thunder: 'Thunderstorm', candy: 'Cotton Candy Storm', fish: 'Fish Storm', random: '🎲 Random' } },
   { key: 'seaBeasts', label: 'Sea beasts spawn at random', type: 'check' },
   { key: 'beastRate', label: 'Sea beast frequency', type: 'select', options: { rare: 'Rare', normal: 'Normal', frequent: 'Frequent' } },
   { key: 'fishRain', label: 'Fish rain (koi, sharks, pufferfish)', type: 'check' },
@@ -19,6 +20,17 @@ const MOD_FIELDS = [
   { key: 'regen', label: 'Crew repairs (hull regen)', type: 'select', options: { off: 'Off', slow: 'Slow', normal: 'Normal', fast: 'Fast' } },
 ];
 
+/** Race lobby mods (race mode has its own menu, lobby and settings). */
+const RACE_FIELDS = [
+  { key: 'track', label: 'Track', type: 'select', options: { random: '🎲 New track every race', ...Object.fromEntries(Object.entries(TRACKS).map(([k, t]) => [k, t.name])) } },
+  { key: 'laps', label: 'Laps', type: 'select', options: { 1: '1', 2: '2', 3: '3', 5: '5' }, num: true },
+  { key: 'weather', label: 'Weather', type: 'select', options: { clear: 'Clear skies', thunder: 'Thunderstorm', candy: 'Cotton Candy Storm', fish: 'Fish Storm', random: '🎲 Random' } },
+  { key: 'lightning', label: 'Lightning strikes boats', type: 'check' },
+  { key: 'fishRain', label: 'Fish rain (koi, sharks, pufferfish)', type: 'check' },
+  { key: 'botSkill', label: 'Bot skill', type: 'select', options: { easy: 'Easy', normal: 'Normal', hard: 'Hard' } },
+];
+const RACE_DEFAULTS = { weather: 'clear', lightning: false, fishRain: false, track: 'random', laps: 2 };
+
 /**
  * Title / lobby menus. Screens: main, join, lobby, results; plus an in-game pause menu
  * and a hold-Tab scoreboard.
@@ -29,8 +41,13 @@ export class Menu {
     const OLD_IDS = { redforce: 'tempest', sunny: 'dawn', oro: 'sovereign', mama: 'melody', xebec: 'requiem', polartang: 'abyss', yuda: 'viper' }; // ids before the rename
     const saved = localStorage.getItem('pirate.ship');
     this.ship = shipType(OLD_IDS[saved] ?? saved ?? 'tempest').id;
+    if (shipType(this.ship).racer) this.ship = 'tempest'; // one-man ships live in the race menu
+    const racer = localStorage.getItem('pirate.racer');
+    this.racer = RACE_SHIPS.some((t) => t.id === racer) ? racer : RACE_SHIPS[0].id;
     this.modelsReady = false;
     this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('pirate.mods') || '{}') };
+    if (this.settings.mode === 'race') this.settings.mode = 'last';
+    this.raceSettings = { ...DEFAULT_SETTINGS, ...RACE_DEFAULTS, ...JSON.parse(localStorage.getItem('pirate.raceMods') || '{}'), mode: 'race' };
     this.root = document.createElement('div');
     this.root.id = 'menu';
     document.body.appendChild(this.root);
@@ -55,7 +72,12 @@ export class Menu {
     mp.onLeft = (why) => { this.onExitToMenu?.(); this.showMain(why); };
     // dev server only: this PC's LAN address, shown in the lobby for friends on the same network
     this.lan = import.meta.env.DEV ? fetch('/__lan').then((r) => r.json()).catch(() => null) : Promise.resolve(null);
+    // an invite link (?join=CODE): open straight on the join screen with the code filled in
+    const invite = new URLSearchParams(location.search).get('join')?.trim().toUpperCase();
+    if (invite) history.replaceState(null, '', location.pathname);
     this.showMain();
+    if (invite) this.showJoin('', { code: invite });
+    else this.lan.then(() => { if (this.screen === 'main') this.showMain(); }); // the LAN link, once known
   }
 
   get name() {
@@ -73,30 +95,33 @@ export class Menu {
     return shipType(id).kind !== 'model' || this.modelsReady;
   }
 
+  /** Pick a ship: one-man ships are the race pick, the rest the battle / free roam pick. */
   selectShip(id) {
     if (!this.#available(id)) return;
-    this.ship = shipType(id).id;
-    localStorage.setItem('pirate.ship', this.ship);
-    this.onShipChange?.(this.ship);
-    if (this.mp.room) this.mp.setShip(this.ship);
+    const t = shipType(id);
+    if (t.racer) { this.racer = t.id; localStorage.setItem('pirate.racer', t.id); }
+    else { this.ship = t.id; localStorage.setItem('pirate.ship', t.id); }
+    this.onShipChange?.(t.id);
+    if (this.mp.room) this.mp.setShip(t.id);
   }
 
-  #shipPicker() {
-    const t = shipType(this.ship);
-    const i = SHIP_TYPES.indexOf(t);
+  #shipPicker(list = BATTLE_SHIPS, cur = this.ship, label = 'YOUR SHIP') {
+    const t = shipType(cur);
+    const i = list.indexOf(t);
+    const one = list.length < 2;
     return `
       <div class="ship-pick">
-        <button class="arrow" id="s-prev" title="Previous ship">◀</button>
-        <div class="ship-name"><small>YOUR SHIP ${i + 1}/${SHIP_TYPES.length}</small><b>${esc(t.name)}</b>
+        <button class="arrow" id="s-prev" title="Previous ship" ${one ? 'disabled' : ''}>◀</button>
+        <div class="ship-name"><small>${label} ${i + 1}/${list.length}</small><b>${esc(t.name)}</b>
           <span>${esc(t.blurb)}</span>${this.modelsReady ? '' : '<span class="menu-hint">Loading more ships…</span>'}</div>
-        <button class="arrow" id="s-next" title="Next ship">▶</button>
+        <button class="arrow" id="s-next" title="Next ship" ${one ? 'disabled' : ''}>▶</button>
       </div>`;
   }
 
-  #wirePicker(rerender) {
+  #wirePicker(rerender, list = BATTLE_SHIPS, cur = () => this.ship) {
     const step = (d) => {
-      const ids = SHIP_TYPES.map((t) => t.id).filter((id) => this.#available(id));
-      const i = ids.indexOf(this.ship);
+      const ids = list.map((t) => t.id).filter((id) => this.#available(id));
+      const i = ids.indexOf(cur());
       this.selectShip(ids[(i + d + ids.length) % ids.length]);
       rerender();
     };
@@ -136,8 +161,34 @@ export class Menu {
   }
 
   // ------------------------------------------------------------------ screens
+  /** http://<this PC's LAN address>:<port> for friends on the same network (dev server on localhost only). */
+  #lanUrl(lan) {
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    return local && lan?.ips?.length ? `http://${lan.ips[0]}:${location.port || lan.port}` : null;
+  }
+
+  /** Copy text (the clipboard API needs a secure page; fall back to a hidden textarea). */
+  #copy(text, btn, label) {
+    const done = (ok) => { btn.textContent = ok ? '✓ Copied' : text; setTimeout(() => { btn.textContent = label; }, 1500); };
+    const fallback = () => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      document.body.appendChild(t);
+      t.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+      t.remove();
+      done(ok);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => done(true), fallback);
+    else fallback();
+  }
+
   showMain(message = '') {
     this.screen = 'main';
+    this.lan.then((lan) => { this.lanCache = lan; });
+    const lanUrl = this.#lanUrl(this.lanCache);
+    this.onShipChange?.(this.ship); // the battle ship sails behind the menu (we may be back from the race menu)
     this.#render(`
       <div class="menu-title"><h1>PirateSim</h1><p>Rule the stormy seas</p></div>
       <div class="menu-field"><label>Captain name</label>
@@ -149,7 +200,12 @@ export class Menu {
         <button class="menu-btn" id="m-host">🏴‍☠️ Host Battle</button>
         <button class="menu-btn secondary" id="m-join">Join Battle</button>
       </div>
+      <button class="menu-btn race" id="m-race">🏁 Race Mode</button>
+      <div class="menu-hint" style="margin:-4px 0 8px">One-man ships only: race round a buoy track against friends and bots.</div>
+      ${lanUrl ? `<div class="lan-link">📶 Play on the same Wi-Fi: <a href="${lanUrl}" target="_blank" rel="noopener">${lanUrl}</a>
+        <button class="menu-btn secondary small" id="m-lan">📋 Copy</button></div>` : ''}
       <div class="menu-error">${esc(message)}</div>`);
+    this.root.querySelector('#m-lan')?.addEventListener('click', (e) => this.#copy(lanUrl, e.currentTarget, '📋 Copy'));
     const name = this.root.querySelector('#m-name');
     name.addEventListener('input', () => localStorage.setItem('pirate.name', name.value));
     this.root.querySelector('#m-free').onclick = () => { this.hide(); this.onFreeRoam?.(); };
@@ -159,16 +215,44 @@ export class Menu {
       this.mp.host(this.name, this.settings, this.ship);
       this.screen = 'lobby';
     };
-    this.root.querySelector('#m-join').onclick = () => this.showJoin();
+    this.root.querySelector('#m-join').onclick = () => this.showJoin('', { race: false });
+    this.root.querySelector('#m-race').onclick = () => this.showRace();
     this.#wirePicker(() => this.showMain());
   }
 
-  showJoin(error = '') {
-    this.screen = 'join';
+  /** Race mode's own menu: pick a one-man ship, host or join a race. */
+  showRace(message = '') {
+    this.screen = 'race';
+    this.onShipChange?.(this.racer);
     this.#render(`
-      <h2>Join a battle</h2>
+      <div class="menu-title"><h1>🏁 Race</h1><p>One-man ships · buoy tracks · first across the line</p></div>
+      ${this.#shipPicker(RACE_SHIPS, this.racer, 'YOUR RACER')}
+      <div class="menu-row">
+        <button class="menu-btn" id="r-host">🏁 Host Race</button>
+        <button class="menu-btn secondary" id="r-join">Join Race</button>
+      </div>
+      <div class="menu-hint" style="margin:-4px 0 8px">Host and start with nobody else for a solo time trial, or add bots to race against.</div>
+      <button class="menu-btn secondary" id="r-back">Back</button>
+      <div class="menu-error">${esc(message)}</div>`);
+    this.root.querySelector('#r-host').onclick = async () => {
+      if (!(await this.#connect())) return;
+      this.screen = 'wait';
+      this.mp.host(this.name, { ...this.raceSettings, mode: 'race' }, this.racer);
+      this.screen = 'lobby';
+    };
+    this.root.querySelector('#r-join').onclick = () => this.showJoin('', { race: true });
+    this.root.querySelector('#r-back').onclick = () => this.showMain();
+    this.#wirePicker(() => this.showRace(), RACE_SHIPS, () => this.racer);
+  }
+
+  showJoin(error = '', { race = this.joinRace ?? false, code: invite = '' } = {}) {
+    this.screen = 'join';
+    this.joinRace = race;
+    this.#render(`
+      <h2>Join a ${race ? 'race' : 'battle'}</h2>
       <div class="menu-field"><label>Room code (ask the host)</label>
-        <input id="join-code" type="text" maxlength="5" autocomplete="off" spellcheck="false"></div>
+        <input id="join-code" type="text" maxlength="5" autocomplete="off" spellcheck="false" value="${esc(invite)}"></div>
+      ${invite ? '<div class="menu-hint">You were invited to this room - press Join.</div>' : ''}
       <div class="menu-error">${esc(error)}</div>
       <div class="menu-row">
         <button class="menu-btn secondary" id="j-back">Back</button>
@@ -181,11 +265,11 @@ export class Menu {
       if (c.length < 5) return this.#error('Room codes are 5 letters/numbers.');
       if (!(await this.#connect())) return;
       this.screen = 'wait';
-      this.mp.join(this.name, c, this.ship);
+      this.mp.join(this.name, c, race ? this.racer : this.ship);
     };
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     this.root.querySelector('#j-go').onclick = go;
-    this.root.querySelector('#j-back').onclick = () => this.showMain();
+    this.root.querySelector('#j-back').onclick = () => (race ? this.showRace() : this.showMain());
   }
 
   async showLobby(room) {
@@ -194,7 +278,14 @@ export class Menu {
     this.#hideOut();
     const host = room.hostId === this.net.id;
     const s = { ...DEFAULT_SETTINGS, ...room.settings };
-    const shipOpts = (sel) => SHIP_TYPES.filter((t) => this.#available(t.id)).map((t) =>
+    const race = s.mode === 'race';
+    const list = race ? RACE_SHIPS : BATTLE_SHIPS;   // a race room only takes one-man ships, a battle none
+    const mine = race ? this.racer : this.ship;
+    const me = room.players.find((p) => p.id === this.net.id);
+    if (me && !room.started && me.ship !== mine) this.mp.setShip(mine); // e.g. joined a race from the battle menu
+    this.onShipChange?.(mine);
+    const fields = race ? RACE_FIELDS : MOD_FIELDS;
+    const shipOpts = (sel) => list.filter((t) => this.#available(t.id)).map((t) =>
       `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
     const players = room.players.map((p) => `
       <li><span class="dot" style="background:${p.color}"></span>${p.bot ? '🤖 ' : ''}${esc(p.name)}
@@ -203,7 +294,7 @@ export class Menu {
     ? `<select class="bot-ship" data-bot="${p.id}">${shipOpts(p.ship)}</select><button class="bot-x" data-bot="${p.id}" title="Remove bot">✕</button>`
     : `<span class="ship-tag">${esc(shipType(p.ship).name)}</span>`}</li>`).join('');
     const full = room.players.length >= 8;
-    const mods = MOD_FIELDS.map((f) => {
+    const mods = fields.map((f) => {
       const dis = host ? '' : 'disabled';
       const input = f.type === 'check'
         ? `<input type="checkbox" data-k="${f.key}" ${s[f.key] ? 'checked' : ''} ${dis}>`
@@ -212,55 +303,66 @@ export class Menu {
       return `<div class="mod"><span>${f.label}</span>${input}</div>`;
     }).join('');
     const lan = await this.lan;
-    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     // hosted builds (itch.io) point at a separate room server: friends open the same game page, not this origin
-    const where = local && lan?.ips?.length
-      ? `Friends on your network open <b>http://${lan.ips[0]}:${location.port || lan.port}</b>, choose Join and type this code.`
+    const invite = this.#lanUrl(lan) && `${this.#lanUrl(lan)}/?join=${room.code}`;
+    const where = invite
+      ? `Friends on the same Wi-Fi open this link (it joins this room):<br><a href="${invite}" target="_blank" rel="noopener">${invite}</a>
+         <button class="menu-btn secondary small" id="l-link">🔗 Copy invite link</button>`
       : import.meta.env.VITE_WS_URL
         ? 'Send this code to your friends: they open the game, choose Join Battle and type it.'
         : `Friends open <b>${esc(location.origin)}</b>, choose Join and type this code.`;
     if (this.screen !== 'lobby') return; // left while waiting
     this.#render(`
-      <h2>Battle lobby</h2>
+      <h2>${race ? '🏁 Race lobby' : 'Battle lobby'}</h2>
       <div class="room-code"><small>ROOM CODE</small><b class="code">${esc(room.code)}</b><button class="menu-btn secondary small" id="l-copy">📋 Copy code</button><small>${where}</small></div>
       <div class="lobby-grid">
         <div><div class="section-label">Crews (${room.players.length}/8)</div><ul class="players">${players}</ul>
           ${host ? `<button class="menu-btn secondary small" id="l-bot" ${full ? 'disabled' : ''}>🤖 Add bot${full ? ' (room full)' : ''}</button>` : ''}
-          <div class="section-label" style="margin-top:10px">Your ship</div>
-          <select id="l-ship" class="ship-select">${SHIP_TYPES.filter((t) => this.#available(t.id)).map((t) =>
-            `<option value="${t.id}" ${t.id === this.ship ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+          <div class="section-label" style="margin-top:10px">${race ? 'Your one-man ship' : 'Your ship'}</div>
+          <select id="l-ship" class="ship-select">${shipOpts(mine)}</select></div>
         <div class="mods"><div class="section-label">Mods ${host ? '' : '(host decides)'}</div>${mods}</div>
       </div>
       <div class="menu-row" style="margin-top:10px">
         <button class="menu-btn secondary" id="l-leave">Leave</button>
-        ${host ? '<button class="menu-btn" id="l-start">⚔ Start Battle</button>' : '<button class="menu-btn" disabled>Waiting for host…</button>'}
+        ${host ? `<button class="menu-btn" id="l-start">${race ? '🏁 Start Race' : '⚔ Start Battle'}</button>` : '<button class="menu-btn" disabled>Waiting for host…</button>'}
       </div>
-      <div class="menu-hint">${room.started ? 'A battle is in progress - you will join it.' : 'Up to 8 ships (players + bots). You can start alone and others can join mid-battle.'}</div>`);
+      <div class="menu-hint">${room.started ? `A ${race ? 'race' : 'battle'} is in progress - you will join it.` : race
+        ? '🏁 One-man ships round a buoy track: through every gate in order, then over the line. Up to 8 racers (players + bots); start alone for a time trial.'
+        : 'Up to 8 ships (players + bots). You can start alone and others can join mid-battle.'}</div>`);
     this.root.querySelector('#l-copy')?.addEventListener('click', (e) => {
       const btn = e.currentTarget;
-      const done = (ok) => { btn.textContent = ok ? '✓ Copied' : room.code; setTimeout(() => { btn.textContent = '📋 Copy code'; }, 1500); };
-      navigator.clipboard?.writeText(room.code).then(() => done(true), () => done(false)) ?? done(false);
+      this.#copy(room.code, btn, '📋 Copy code');
     });
+    this.root.querySelector('#l-link')?.addEventListener('click', (e) => this.#copy(invite, e.currentTarget, '🔗 Copy invite link'));
     if (host) {
       for (const el of this.root.querySelectorAll('.mods [data-k]')) {
         el.addEventListener('change', () => {
-          const k = el.dataset.k, f = MOD_FIELDS.find((m) => m.key === k);
-          this.settings[k] = f.type === 'check' ? el.checked : f.num ? Number(el.value) : el.value;
-          localStorage.setItem('pirate.mods', JSON.stringify(this.settings));
-          this.mp.updateSettings(this.settings);
+          const k = el.dataset.k, f = fields.find((m) => m.key === k);
+          const st = race ? this.raceSettings : this.settings;
+          st[k] = f.type === 'check' ? el.checked : f.num ? Number(el.value) : el.value;
+          localStorage.setItem(race ? 'pirate.raceMods' : 'pirate.mods', JSON.stringify(st));
+          this.mp.updateSettings(race ? { ...st, mode: 'race' } : st);
         });
       }
       this.root.querySelector('#l-start').onclick = () => this.mp.startBattle();
-      const avail = SHIP_TYPES.filter((t) => this.#available(t.id));
-      this.root.querySelector('#l-bot').onclick = () => this.mp.addBot(avail[Math.floor(Math.random() * avail.length)].id);
+      // bots sail the navy's Iron Admiral (id 'warden'); the host can still switch a bot's ship in its row
+      this.root.querySelector('#l-bot').onclick = () => this.mp.addBot(race ? raceBotShip(room.players.filter((p) => p.bot).length) : BOT_SHIP);
       for (const el of this.root.querySelectorAll('.bot-x')) el.onclick = () => this.mp.removeBot(Number(el.dataset.bot));
       for (const el of this.root.querySelectorAll('.bot-ship')) el.onchange = () => this.mp.setBotShip(Number(el.dataset.bot), el.value);
     }
-    this.root.querySelector('#l-leave').onclick = () => { this.mp.leave(); this.showMain(); };
+    this.root.querySelector('#l-leave').onclick = () => { this.mp.leave(); if (race) this.showRace(); else this.showMain(); };
     this.root.querySelector('#l-ship').onchange = (e) => this.selectShip(e.target.value);
   }
 
   #table(room) {
+    if (room.settings?.mode === 'race') { // race: finishing order and times
+      const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+      const rows = [...room.players].sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map((p) => `
+        <tr><td class="num">${p.place ?? '-'}</td><td><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.color}"></span>
+        ${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === this.net.id ? ' <span style="color:#bfae8a">(you)</span>' : ''}</td>
+        <td class="num">${p.raceTime != null ? fmt(p.raceTime) : 'DNF'}</td><td class="num">${p.score}</td></tr>`).join('');
+      return `<table class="score-table"><tr><th class="num">#</th><th>Captain</th><th class="num">Time</th><th class="num">Points</th></tr>${rows}</table>`;
+    }
     const rows = [...room.players].sort((a, b) => (a.out - b.out) || b.score - a.score || a.deaths - b.deaths).map((p) => `
       <tr style="${p.out ? 'opacity:0.5' : ''}"><td><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.color}"></span>
       ${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.id === this.net.id ? ' <span style="color:#bfae8a">(you)</span>' : ''}${p.out ? ' <span style="color:#e08a7a">OUT</span>' : ''}</td>
@@ -274,12 +376,12 @@ export class Menu {
     const w = room.players.find((p) => p.id === winnerId);
     const you = winnerId === this.net.id;
     this.#render(`
-      <h2>Battle over</h2>
-      <div class="winner">${w ? `🏆 ${you ? 'You win' : `${esc(w.name)} wins`}!${(room.settings?.mode ?? 'last') === 'last' ? ' Last ship standing.' : ''}` : 'The battle has ended'}</div>
+      <h2>${room.settings?.mode === 'race' ? 'Race over' : 'Battle over'}</h2>
+      <div class="winner">${w ? `🏆 ${you ? 'You win' : `${esc(w.name)} wins`}!${(room.settings?.mode ?? 'last') === 'last' ? ' Last ship standing.' : room.settings?.mode === 'race' ? ' First across the line.' : ''}` : 'The battle has ended'}</div>
       ${this.#table(room)}
       <button class="menu-btn" id="r-lobby" style="margin-top:16px">Back to lobby (<span id="r-count">8</span>)</button>`);
     this.onExitToMenu?.({ keepRoom: true });
-    this.selectShip(this.ship); // back on the ship you picked (a take-over may have swapped it)
+    this.selectShip(room.settings?.mode === 'race' ? this.racer : this.ship); // back on the ship you picked (a take-over may have swapped it)
     // everyone goes back to the lobby on their own after a few seconds
     let left = 8;
     const toLobby = () => { clearInterval(this.resultsTimer); if (this.screen === 'results') this.showLobby(this.mp.room ?? room); };

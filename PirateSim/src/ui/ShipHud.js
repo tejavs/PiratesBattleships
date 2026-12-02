@@ -17,12 +17,12 @@ export class ShipHud {
       burstRow: $('sh-burst-row'), burstText: $('sh-burst'), helpBurst: $('help-burst'),
       burstLabel: $('sh-burst-label'), helpFire: $('help-fire'),
       heartRow: $('sh-heart-row'), heartText: $('sh-heart'), helpHeart: $('help-heart'),
-      heartLabel: $('sh-heart-label'), helpSunfire: $('help-sunfire'), helpBow: $('help-bow'), helpAura: $('help-aura'), helpSoul: $('help-soul'), helpBlackHole: $('help-blackhole'), helpRoom: $('help-room'),
+      heartLabel: $('sh-heart-label'), helpSunfire: $('help-sunfire'), helpBow: $('help-bow'), helpBattery: $('help-battery'), helpBoost: $('help-boost'), helpAura: $('help-aura'), helpSoul: $('help-soul'), helpBlackHole: $('help-blackhole'), helpRoom: $('help-room'),
     };
     this.toastTimer = 0;
     controller.ship.onDamage(({ amount, cause }) => {
       const what = {
-        lightning: 'Struck by lightning!', koi: 'A koi landed on deck!', shark: 'Shark on deck!', cannon: 'Cannonball hit!', torpedo: 'Torpedo hit!', fire: 'Snake fire! The deck is burning!', sunfire: 'Sunfire Cannon blast!', bowcannon: 'Bow cannon blast!', aura: "Dread Aura! Your crew is overwhelmed!", soul: 'Soul Siphon! the Queen stole your life!', ram: 'Rammed! Ships collided!', room: 'Tide Grip! Your ship was dropped back into the sea!', blackhole: 'The darkness crushed your hull!',
+        lightning: 'Struck by lightning!', koi: 'A koi landed on deck!', shark: 'Shark on deck!', cannon: 'Cannonball hit!', torpedo: 'Torpedo hit!', fire: 'Snake fire! The deck is burning!', sunfire: 'Sunfire Cannon blast!', bowcannon: 'Bow cannon blast!', battery: 'Bow Battery shell hit!', aura: "Dread Aura! Your crew is overwhelmed!", soul: 'Soul Siphon! the Queen stole your life!', ram: 'Rammed! Ships collided!', room: 'Tide Grip! Your ship was dropped back into the sea!', blackhole: 'The darkness crushed your hull!',
         'poison fish': 'Pufferfish! The crew is poisoned!', 'sea monster': 'The sea monster slammed us!',
       }[cause] ?? 'Hit!';
       this.toast(`${what}  −${amount.toFixed(0)}% hull`);
@@ -59,11 +59,14 @@ export class ShipHud {
     }
     // Storm Leap (Dawn)
     // second special (V): the Viper's Love Beam or the Dawn's Sunfire Cannon
-    const lb = [this.heart, this.sunfire, this.bow, this.aura, this.soul, this.blackHole, this.room].find((a) => a?.available) ?? null;
+    const lb = [this.heart, this.sunfire, this.bow, this.battery, this.boost, this.aura, this.soul, this.blackHole, this.room].find((a) => a?.available) ?? null;
     e.heartRow.style.display = lb ? '' : 'none';
     e.helpHeart.style.display = lb === this.heart && lb ? '' : 'none';
     e.helpSunfire.style.display = lb === this.sunfire && lb ? '' : 'none';
     e.helpBow.style.display = lb === this.bow && lb ? '' : 'none';
+    e.helpBattery.style.display = lb === this.battery && lb ? '' : 'none';
+    e.helpBoost.style.display = lb === this.boost && lb ? '' : 'none';
+    if (lb === this.boost && lb) document.getElementById('help-boost-name').textContent = lb.label;
     e.helpAura.style.display = lb === this.aura && lb ? '' : 'none';
     e.helpSoul.style.display = lb === this.soul && lb ? '' : 'none';
     e.helpBlackHole.style.display = lb === this.blackHole && lb ? '' : 'none';

@@ -70,7 +70,7 @@ export class FishStorm {
         this.effects.splash(p, 0.8);
         return true;
       }
-      return this.#cannonHit(p, this.params.cannonDamage * (ball?.big ? 6 : 1));
+      return this.#cannonHit(p, this.params.cannonDamage * (ball?.big ? 6 : ball?.heavy ? 2 : 1));
     };
   }
 

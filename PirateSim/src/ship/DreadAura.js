@@ -64,7 +64,7 @@ export class DreadAura {
   constructor({ scene, ship, controller, effects, fish }) {
     Object.assign(this, { scene, ship, controller, effects, fish });
     this.params = {
-      cooldown: 25,     // seconds, restarts after every use
+      cooldown: 20,     // seconds, restarts after every use
       charge: 0.9,      // aura build-up before the burst
       expand: 0.9,      // seconds for the dome to reach full size
       radius: 100,      // metres

@@ -23,6 +23,40 @@ export const SHIP_TYPES = [
     blurb: 'Gold-caged bow with a giant cannon and mermaid, crimson sails, gilded stern. 12 cannons. Bow cannon (V): huge exploding ball.',
   },
   {
+    id: 'warden', name: 'Iron Admiral', kind: 'procedural', builder: 'warden', bowBattery: true,
+    blurb: 'Navy three-master: blue hull, white scroll figurehead, anchor sails. 12 cannons. Bow Battery (V): three bow chasers fire a volley (12% a shell).',
+  },
+  {
+    id: 'skiff', name: 'Ember Skiff', kind: 'procedural', builder: 'skiff', racer: true, flameBoost: true,
+    // one-man race boat: engines + one sail, light and quick to turn (overrides ShipController.params)
+    handling: { maxSpeed: 14.9, turnRate: 52, turnResponse: 4.8, turnDrag: 0.11, accel: 1.2, decel: 0.7, rudderSpeed: 180 },
+    blurb: 'One-man race boat: yellow-and-red banana hull, twin fire engines, one sail. No cannons. Flame Boost (V): a burst of speed.',
+  },
+  {
+    id: 'frost', name: 'Frost Cycle', kind: 'procedural', builder: 'frost', racer: true, frostSprint: true, boostName: 'Frost Sprint',
+    // a bicycle on its own ice road: nimbler than the skiff, a touch less top speed
+    handling: { maxSpeed: 14.6, turnRate: 58, turnResponse: 5.3, turnDrag: 0.1, accel: 1.3, decel: 0.8, rudderSpeed: 200 },
+    blurb: 'A vintage bicycle that freezes the sea into an ice road under its wheels. Nimble in the turns. Frost Sprint (V): pedal flat out in a burst of ice.',
+  },
+  {
+    id: 'trike', name: 'Smoke Trike', kind: 'procedural', builder: 'trike', racer: true, boostName: 'Smoke Screen',
+    // a heavy amphibious three-wheeler: the best top speed, slow to get going, wide in the turns
+    handling: { maxSpeed: 15.2, turnRate: 48, turnResponse: 4.4, turnDrag: 0.12, accel: 1.1, decel: 0.6, rudderSpeed: 170 },
+    blurb: 'Amphibious military trike on big knobby tyres, two smoke stacks billowing. Fastest flat out, heavy in the turns. Smoke Screen (V): a burst of speed and a wall of smoke behind.',
+  },
+  {
+    id: 'dinghy', name: 'Driftwood Dinghy', kind: 'procedural', builder: 'dinghy', racer: true, boostName: 'Oar Rush',
+    // a little rowing boat: quick off the line and the tightest turner, the lowest top speed
+    handling: { maxSpeed: 14.3, turnRate: 62, turnResponse: 5.8, turnDrag: 0.09, accel: 1.4, decel: 0.9, rudderSpeed: 210 },
+    blurb: 'A weathered oak rowing boat with scroll-carved posts, a barrel and a sack aboard. Quickest off the line, turns on a coin. Oar Rush (V): a mighty double stroke and a burst of speed.',
+  },
+  {
+    id: 'raft', name: 'Coffin Boat', kind: 'procedural', builder: 'raft', racer: true, boostName: 'Ghost Wind',
+    // a narrow throne-boat under one black sail: well balanced, quick and steady
+    handling: { maxSpeed: 14.7, turnRate: 55, turnResponse: 5, turnDrag: 0.1, accel: 1.25, decel: 0.8, rudderSpeed: 190 },
+    blurb: 'A coffin-shaped boat with a velvet throne, a black sail on a cross-yard mast and green-flamed candles. Well balanced. Ghost Wind (V): the candles roar and the sail fills.',
+  },
+  {
     id: 'melody', name: "Queen's Melody", kind: 'procedural', builder: 'melody', soulSiphon: true, shipSong: true,
     blurb: 'A cake of a galleon: frosting drips, queen figurehead, birthday cake. 10 cannons. Soul Siphon (V): steal 15% life.',
   },
@@ -43,6 +77,14 @@ export const SHIP_TYPES = [
   // { id: 'dawn_glb', name: 'Dawn (3D model)', kind: 'model', file: 'models/Dawn.glb', node: 0,
   //   bow: '+x', length: 26, waterline: 0.085, cannonsPerSide: 4, blurb: '...' },
 ];
+/** The ship every bot sails when it's added (the navy's Iron Admiral); still playable too. */
+export const BOT_SHIP = 'warden';
+/** Race mode is for one-man ships (`racer: true`); battles are for the rest. */
+export const RACE_SHIPS = SHIP_TYPES.filter((t) => t.racer);
+export const BATTLE_SHIPS = SHIP_TYPES.filter((t) => !t.racer);
+export const RACE_BOT_SHIP = 'skiff';
+/** Race bots take turns on the one-man ships (n = how many bots there are already). */
+export const raceBotShip = (n) => RACE_SHIPS[n % RACE_SHIPS.length]?.id ?? RACE_BOT_SHIP;
 export const shipType = (id) => SHIP_TYPES.find((t) => t.id === id) ?? SHIP_TYPES[0];
 
 /** Hull description every ship provides (ship-local metres, +Z bow, waterline y = 0). */

@@ -39,6 +39,8 @@ import { SnakeFire } from './ship/SnakeFire.js';
 import { LoveBeam } from './ship/LoveBeam.js';
 import { SunfireCannon } from './ship/SunfireCannon.js';
 import { BowCannon } from './ship/BowCannon.js';
+import { BowBattery } from './ship/BowBattery.js';
+import { FlameBoost } from './ship/FlameBoost.js';
 import { DreadAura } from './ship/DreadAura.js';
 import { BlackHole } from './ship/BlackHole.js';
 import { TideGrip } from './ship/TideGrip.js';
@@ -134,6 +136,12 @@ shipHud.sunfire = sunfire;
 // ...and the Crimson Sovereign's bow cannon: press V, one huge exploding cannonball
 const bowCannon = new BowCannon({ ship, controller, effects });
 shipHud.bow = bowCannon;
+// ...and the Iron Admiral's Bow Battery: press V, three heavy chasers fire a fanned volley
+const battery = new BowBattery({ ship, controller, effects });
+shipHud.battery = battery;
+// ...and the Ember Skiff's Flame Boost: press V, the engines roar and it surges ahead
+const boost = new FlameBoost({ ship, controller, effects });
+shipHud.boost = boost;
 // ...and the Red Tempest's Dread Aura: press V, a red dome bursts out and stuns ships nearby
 const aura = new DreadAura({ scene, ship, controller, effects, fish });
 shipHud.aura = aura;
@@ -174,6 +182,8 @@ mp.sunfire = sunfire;
 sunfire.onFire = (aim) => mp.active && net.send('fx', { kind: 'sunfire', aim });
 sunfire.onHit = (owner) => { mp.lastAttacker = owner; };
 mp.bow = bowCannon;
+mp.battery = battery;
+mp.boost = boost;
 mp.aura = aura;
 mp.blackHole = blackHole;
 mp.tideGrip = room;
@@ -184,6 +194,7 @@ collisions.bodies = () => {
   const list = [{
     id: mp.active ? mp.id : 'local', ship, controller, velocity: controller.velocity, owned: true,
     damage: (amount, point, by) => {
+      if (mp.race) return; // racing: skiffs bump and bounce off, no hull damage
       if (mp.active && by) mp.lastAttacker = by;
       ship.damage(amount, 'ram', point);
     },
@@ -192,7 +203,7 @@ collisions.bodies = () => {
     for (const r of mp.remotes.values()) {
       list.push({
         id: r.id, ship: r.ship, controller: r.controller, velocity: r.velocity, owned: !!r.isBot,
-        damage: r.isBot ? (amount, point, by) => r.damage(amount, 'ram', point, by) : null,
+        damage: r.isBot && !mp.race ? (amount, point, by) => r.damage(amount, 'ram', point, by) : null,
       });
     }
   }
@@ -207,12 +218,14 @@ soul.onSteal = (target, owner) => mp.applySoul(target, owner === 'local' ? mp.id
 aura.onFire = () => mp.active && net.send('fx', { kind: 'aura' });
 aura.onHit = (owner) => { mp.lastAttacker = owner; };
 blackHole.onFire = () => mp.active && net.send('fx', { kind: 'blackhole' });
+boost.onFire = () => mp.active && net.send('fx', { kind: 'boost' });
 room.onFire = () => mp.active && net.send('fx', { kind: 'room' });
 room.onHit = (owner) => { mp.lastAttacker = owner; shipHud.toast(`Tide Grip! ${mp.nameOf(owner)} lifted your ship out of the sea!`, 2.5); };
 room.onLand = () => { fish.shake = Math.max(fish.shake, 0.8); };
 blackHole.onHit = (owner) => { mp.lastAttacker = owner; shipHud.toast(`Black Hole! ${mp.nameOf(owner)} is dragging you into the darkness!`, 2.5); };
 aura.stunnedShips = () => (mp.active ? [...mp.remotes.values()].filter((r) => r.auraStunned && r.ship.visible).map((r) => r.ship) : []);
 const r3 = (v) => v.toArray().map((x) => +x.toFixed(3));
+battery.onFire = (i, pos, dir) => mp.active && net.send('fire', { side: 'bow', i, p: r3(pos), d: r3(dir), v: r3(controller.velocity), kind: 'battery' });
 bowCannon.onFire = (pos, dir) => mp.active && net.send('fire', { side: 'bow', i: 0, p: r3(pos), d: r3(dir), v: r3(controller.velocity), kind: 'big' });
 loveBeam.onFire = (pos, dir) => mp.active && net.send('fx', { kind: 'heart', p: pos.toArray().map((v) => +v.toFixed(2)), d: dir.toArray().map((v) => +v.toFixed(4)) });
 const game = { mode: 'menu', orbit: 0 };
@@ -239,6 +252,8 @@ function resetShip() {
   loveBeam.reset();
   sunfire.reset();
   bowCannon.reset();
+  battery.reset();
+  boost.reset();
   aura.reset();
   blackHole.reset();
   room.reset();
@@ -377,6 +392,8 @@ renderer.setAnimationLoop((timestamp) => {
   loveBeam.update(dt);
   sunfire.update(dt);
   bowCannon.update(dt);
+  battery.update(dt);
+  boost.update(dt);
   aura.update(dt, time);
   blackHole.update(dt, time);
   room.update(dt, time);
@@ -390,4 +407,4 @@ renderer.setAnimationLoop((timestamp) => {
 });
 
 // handy for debugging from the browser console
-Object.assign(window, { scene, camera, waves, ocean, sky, ship, controller, effects, rig, storm, fish, net, mp, menu, game, burst, snakeFire, loveBeam, sunfire, bowCannon, aura, blackHole, room, soul, shipSong, repair, collisions });
+Object.assign(window, { scene, camera, waves, ocean, sky, ship, controller, effects, rig, storm, fish, net, mp, menu, game, burst, snakeFire, loveBeam, sunfire, bowCannon, battery, boost, aura, blackHole, room, soul, shipSong, repair, collisions });

@@ -45,7 +45,7 @@ export class TideGrip {
   constructor({ scene, ship, controller, effects, fish }) {
     Object.assign(this, { scene, ship, controller, effects, fish });
     this.params = {
-      cooldown: 25,     // seconds, restarts after every use
+      cooldown: 20,     // seconds, restarts after every use
       expand: 0.8,      // seconds for the dome to spread
       radius: 100,      // metres (same as the Aura Blast / Black Hole)
       delay: 0.35,      // pause once the dome stands, before the lift

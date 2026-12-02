@@ -29,6 +29,7 @@ export class WaveField {
       seed: 7,
       chopBoost: 0,        // set by the weather: added steepness (negative = smoother)
       lengthBoost: 0,      // set by the weather: wavelength stretch (0.3 = 30% longer)
+      calm: 1,             // 0..1 scales the whole sea down (race mode: small boats on a calmer sea)
       ...params,
     };
     this.waves = [];
@@ -50,11 +51,11 @@ export class WaveField {
     this.waves.length = 0;
     this.maxHeight = 0;
     for (let i = 0; i < NUM_WAVES; i++) {
-      const L = p.wavelength * (1 + p.lengthBoost) * Math.pow(0.68, i);
+      const L = p.wavelength * (1 + p.lengthBoost) * (0.6 + 0.4 * p.calm) * Math.pow(0.68, i);
       const ang = base + (rand() * 2 - 1) * spread * (i === 0 ? 0.25 : 1);
       const dx = Math.cos(ang);
       const dz = Math.sin(ang);
-      const chop = THREE.MathUtils.clamp(p.choppiness + p.chopBoost, 0.05, 0.95);
+      const chop = THREE.MathUtils.clamp((p.choppiness + p.chopBoost) * p.calm, 0.05, 0.95);
       const s = (chop * weights[i]) / wsum;
       const k = TAU / L;
       this.waves.push({ dx, dz, s, L, k, c: Math.sqrt(G / k), a: s / k });

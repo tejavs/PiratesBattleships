@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import { BowCannon } from '../ship/BowCannon.js';
+import { BowBattery } from '../ship/BowBattery.js';
 import { RemoteShip } from './RemoteShip.js';
 import { BotShip } from './BotShip.js';
+import { Race } from './Race.js';
 import { WEATHER } from '../weather/presets.js';
+
+/** Seconds between weather changes when the host picks Random weather. */
+const WEATHER_SHIFT = 40;
 
 const SEND_HZ = 15;
 const RESPAWN_TIME = 6;
@@ -10,14 +15,16 @@ const DEG = Math.PI / 180;
 
 /** Lobby options (mods) the host can change. */
 export const DEFAULT_SETTINGS = {
-  weather: 'thunder',     // clear | thunder | candy | fish
+  weather: 'thunder',     // clear | thunder | candy | fish | random (picked per round, same for everyone)
   seaBeasts: true,        // sea eels attack at random
   beastRate: 'normal',    // rare | normal | frequent
   fishRain: false,        // koi / sharks / pufferfish rain (each player's own sky)
   lightning: true,        // lightning can strike ships
   aimAssist: true,        // guns elevate/lead toward enemy ships in their arc
   cannonDamage: 6,        // % hull per enemy cannonball
-  mode: 'last',           // last = last ship standing | score = first to scoreLimit sinkings
+  mode: 'last',           // last = last ship standing | score = first to scoreLimit sinkings | race = one-man skiff race
+  laps: 2,                // race: laps of the course
+  track: 'random',        // race: track layout (see TRACKS in RaceCourse.js); random = a new one each round
   lives: 1,               // last ship standing: sinkings before you're out
   scoreLimit: 5,          // first-to mode: sinkings to win (0 = endless)
   botSkill: 'normal',     // easy | normal | hard (computer-controlled ships the host adds)
@@ -68,11 +75,13 @@ export class Multiplayer {
     n.on('state', (msg) => this.#remote(msg.from)?.push(msg.s, msg.st));
     n.on('fire', (msg) => this.#remoteShot(msg));
     n.on('fx', (msg) => { // another player's Storm Leap: blast now, splash where they land
+      if (msg.kind === 'pu') return this.race?.powerUps.remote(msg.from, msg.a, msg.target); // race attack
       const r = this.#remote(msg.from);
       if (r && msg.kind === 'fire' && this.fire) return this.fire.startRemote(r.ship, msg.dur, msg.from);
       if (r && msg.kind === 'sunfire' && this.sunfire) return this.sunfire.startRemote(r.ship, msg.from, msg.aim);
       if (r && msg.kind === 'aura' && this.aura) return this.aura.startRemote(r.ship, msg.from);
       if (r && msg.kind === 'blackhole' && this.blackHole) return this.blackHole.startRemote(r.ship, msg.from);
+      if (r && msg.kind === 'boost' && this.boost) return this.boost.startRemote(r.ship);
       if (r && msg.kind === 'room' && this.tideGrip) return this.tideGrip.startRemote(r.ship, msg.from);
       if (r && msg.kind === 'soul' && this.soul) {
         const target = msg.target === 'monster' ? null : msg.target === this.id ? this.ship : this.remotes.get(msg.target)?.ship;
@@ -127,6 +136,7 @@ export class Multiplayer {
       }
     });
     n.on('takeover', (msg) => this.#takeover(msg));
+    n.on('finish', (msg) => { if (this.active) this.race?.onFinish(msg); });
     window.addEventListener('keydown', (e) => {
       if (!this.active || !this.eliminated || e.repeat || e.target instanceof HTMLInputElement) return;
       if (['KeyN', 'KeyD', 'ArrowRight'].includes(e.code)) this.spectateStep(1);
@@ -271,10 +281,16 @@ export class Multiplayer {
     this.startTime = startTime;
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
     const s = this.settings;
+    // race: build the course (before the bots are made: they take trackers from it)
+    this.race?.dispose();
+    this.race = s.mode === 'race' ? new Race(this, { startTime, laps: Number(s.laps) || 2, track: s.track }) : null;
 
     // world rules from the host's mods
-    storm.setPreset(s.weather);
-    storm.params.strikesPerMinute = s.lightning ? WEATHER[s.weather].lightningPerMinute : 0;
+    // 'random': the weather is re-rolled every WEATHER_SHIFT s; every client derives the same
+    // sequence from the round's server start time, so everyone (late joiners too) sees the same sky
+    this.weatherSpell = -1;
+    this.weather = null;
+    this.#updateWeather(false);
     fish.setActive(!!s.fishRain, 1);
     fish.params.monster = false; // the host schedules sea beasts for everyone
     fish.clear();
@@ -301,6 +317,7 @@ export class Multiplayer {
     this.spectating = null;
     this.#syncRemotes();
     this.respawn(spawns?.[this.id]);
+    if (this.race) this.rig?.reset(); // camera in close behind the little skiff
     if (spectate) { // joined a round that's already running: watch until the next one
       this.eliminated = true;
       this.sinking = { t: 99 };
@@ -333,6 +350,8 @@ export class Multiplayer {
   /** Back in the lobby (battle over) - keeps the room. */
   #stopBattle() {
     this.active = false;
+    this.race?.dispose();
+    this.race = null;
     this.#unspectate();
     this.eliminated = false;
     this.outChoice = null;
@@ -367,13 +386,15 @@ export class Multiplayer {
     const { ship, controller } = this;
     this.#unspectate();
     ship.visible = true;
+    if (!sp && this.race) sp = this.race.respawnPoint(this.race.me); // a race: back in at the last gate
     if (!sp) {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 120;
       sp = { x: Math.cos(a) * r, z: Math.sin(a) * r, h: Math.random() * Math.PI * 2 };
     }
     ship.position.set(sp.x, 0, sp.z);
     ship.rotation.y = sp.h;
-    Object.assign(controller, { heading: sp.h, speed: 0, yawRate: 0, rudder: 0, sail: 0.5, sailTarget: 0.5, depth: 0, depthTarget: 0 });
+    const sail = this.race?.started ? 1 : 0.5;
+    Object.assign(controller, { heading: sp.h, speed: 0, yawRate: 0, rudder: 0, sail, sailTarget: sail, depth: 0, depthTarget: 0 });
     ship.depth = 0;
     ship.divePitch = 0;
     this.burst?.reset();
@@ -385,6 +406,8 @@ export class Multiplayer {
     this.tideGrip?.reset();
     this.soul?.reset();
     this.bow?.reset();
+    this.battery?.reset();
+    this.boost?.reset();
     this.controller.frozen = 0;
     this.ship.setPetrified(false);
     if (this.burst) this.burst.cooldownLeft = 0;
@@ -448,6 +471,7 @@ export class Multiplayer {
     const pos = v3(msg.p), dir = v3(msg.d), carrier = v3(msg.v);
     if (msg.kind === 'torpedo') return this.effects.fireTorpedo(pos, dir, msg.from);
     if (msg.kind === 'big') return BowCannon.shoot(this.effects, r.ship, pos, dir, carrier, msg.from);
+    if (msg.kind === 'battery') return BowBattery.shoot(this.effects, r.ship, msg.i, pos, dir, carrier, msg.from);
     this.effects.muzzleBlast(pos, dir, carrier);
     this.effects.fireBall(pos, dir, carrier, 75, msg.from);
   }
@@ -464,6 +488,10 @@ export class Multiplayer {
     return Math.abs(l.x) < hull.halfWidth(cs, Math.max(l.y, 0)) + 0.3;
   }
 
+  /** Damage multiplier / toast cause for a projectile (x cannonDamage). */
+  static ballMul(b) { return b.torpedo ? 2.5 : b.big ? 5 : b.heavy ? 2 : 1; }
+  static ballCause(b) { return b.torpedo ? 'torpedo' : b.big ? 'bowcannon' : b.heavy ? 'battery' : 'cannon'; }
+
   #ballHit(b) {
     const p = b.mesh.position;
     if (b.owner !== this.id && !this.sinking && this.#inside(this.ship, p)) {
@@ -474,8 +502,7 @@ export class Multiplayer {
       }
       this.lastAttacker = b.owner;
       b.hitUs = true;
-      const mul = b.torpedo ? 2.5 : b.big ? 5 : 1;
-      this.ship.damage(this.settings.cannonDamage * mul, b.torpedo ? 'torpedo' : b.big ? 'bowcannon' : 'cannon', p.clone());
+      this.ship.damage(this.settings.cannonDamage * Multiplayer.ballMul(b), Multiplayer.ballCause(b), p.clone());
       this.#sparks(p);
       return true;
     }
@@ -485,8 +512,7 @@ export class Multiplayer {
           (b.hitIds ??= new Set()).add(r.id);
           if (b.heart) r.petrify(this.heart?.params.petrifyTime ?? 3);
           else {
-            const mul = b.torpedo ? 2.5 : b.big ? 5 : 1;
-            r.damage(this.settings.cannonDamage * mul, b.torpedo ? 'torpedo' : b.big ? 'bowcannon' : 'cannon', p.clone(), b.owner);
+            r.damage(this.settings.cannonDamage * Multiplayer.ballMul(b), Multiplayer.ballCause(b), p.clone(), b.owner);
           }
         }
         if (b.heart) return true; // they report being stone in their state
@@ -562,9 +588,34 @@ export class Multiplayer {
   }
 
   // ------------------------------------------------------------------ per frame
+  /** Weather for spell k of a random-weather round: never the same twice in a row. */
+  #weatherFor(k) {
+    const names = Object.keys(WEATHER);
+    const h = (n) => { let x = (Math.floor(this.startTime / 1000) ^ (n * 2654435761)) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0; };
+    let i = h(0) % names.length;
+    for (let j = 1; j <= k; j++) i = (i + 1 + (h(j) % (names.length - 1))) % names.length;
+    return names[i];
+  }
+
+  /** Apply the round's weather (fixed, or the current random spell). */
+  #updateWeather(announce = true) {
+    const s = this.settings, random = s.weather === 'random' || !WEATHER[s.weather];
+    const k = random ? Math.max(0, Math.floor(this.gameTime() / WEATHER_SHIFT)) : 0;
+    if (k === this.weatherSpell) return;
+    this.weatherSpell = k;
+    const weather = random ? this.#weatherFor(k) : s.weather;
+    if (weather === this.weather) return;
+    this.weather = weather;
+    this.storm.setPreset(weather);
+    this.storm.params.strikesPerMinute = s.lightning ? WEATHER[weather].lightningPerMinute : 0;
+    if (announce) this.hud.toast(`🌦 The weather turns: ${WEATHER[weather].label}`, 3);
+  }
+
   update(dt, time) {
     if (!this.active) return;
+    if (this.settings.weather === 'random') this.#updateWeather();
     const { ship, controller, waves } = this;
+    this.race?.update(dt, time);
 
     // other ships
     const wind = controller.windVector();
@@ -583,8 +634,9 @@ export class Multiplayer {
           brace: +(controller.brace ?? 0).toFixed(3), heel: +ship.heel.toFixed(3),
           hp: +ship.health.toFixed(1), sink: +(ship.sink ?? 0).toFixed(2),
           dp: +(ship.depth ?? 0).toFixed(2), dpp: +(ship.divePitch ?? 0).toFixed(3), air: +(ship.air ?? 0).toFixed(2),
-          pt: controller.frozen > 0 && controller.frozenBy !== 'aura' ? 1 : 0,
+          pt: controller.frozen > 0 && controller.frozenBy !== 'aura' && controller.frozenBy !== 'pu' ? 1 : 0,
           hk: controller.frozen > 0 && controller.frozenBy === 'aura' ? 1 : 0,
+          ...(this.race && { rp: this.race.me.passed }),
         },
       });
     }
@@ -622,7 +674,7 @@ export class Multiplayer {
     if (this.spectating && (this.spectating.sink > 1 || this.player(this.spectating.id)?.out)) this.#spectate(true);
 
     // host: sea beasts attack a random ship now and then
-    if (this.isHost && this.settings.seaBeasts && !this.fish.monster.active) {
+    if (this.isHost && this.settings.seaBeasts && !this.race && !this.fish.monster.active) {
       this.beastTimer -= dt;
       if (this.beastTimer <= 0) {
         const targets = [...(this.eliminated ? [] : [{ pos: ship.position, vel: controller.velocity }]),

@@ -5,9 +5,16 @@ recipes for the things you'll most likely do next (new ship, new special attack,
 multiplayer messages, bots). The player-facing docs (controls, modes, ship list) are in `README.md`.
 
 **State of the game (1 Dec 2026):**
-- **Ships:** seven playable ships (Red Tempest, Golden Dawn, Crimson Sovereign, Serpent's Kiss, Queen's Melody, Black Requiem, Abyss Diver sub). Each has its own G and/or V special (the Abyss Diver also dives and fires torpedoes). Every damaging V special now does at least 15% (Aura, Soul Siphon, Black Hole, Tide Grip at 15%; Sunfire 50%, bow cannon 30%); Love Beam does none (petrify). Ships collide and can ram; hulls regenerate (crew repairs).
+- **Ships:** eight playable ships (Red Tempest, Golden Dawn, Crimson Sovereign, Iron Admiral, Serpent's Kiss, Queen's Melody, Black Requiem, Abyss Diver sub). Each has its own G and/or V special (the Abyss Diver also dives and fires torpedoes). Every damaging V special now does at least 15% (Aura, Soul Siphon, Black Hole, Tide Grip at 15%; Sunfire 50%, bow cannon 30%, Bow Battery 12% a shell × 3); Love Beam does none (petrify). Ships collide and can ram; hulls regenerate (crew repairs).
 - **Modes:** free roam with weather presets and a sea monster, plus multiplayer battles.
 - **Battles:** up to 8 ships (players + bots), with *Last ship standing* (lives) or *First to N sinkings*.
+- **Races:** a separate menu (Race Mode) and lobby; one-man ships only (`racer: true`; `RACE_SHIPS` / `BATTLE_SHIPS` in `shipTypes.js`, `RACE_SHIPS` in `server/rooms.js`). Buoy-lane tracks (`RaceCourse.js`: `TRACKS` + seeded random), laps, minimap.
+- **Frost Cycle** (`frost`): ice bicycle racer (`ship/frost/`: bike in `buildFrost.js`, IK-posed rider in `rider.js`, world-space ice road in `iceTrail.js`); V = Frost Sprint (FlameBoost with `def.boostName` + `parts.onBoost`). Bots alternate the racers (`raceBotShip`).
+- **Smoke Trike** (`trike`): amphibious military trike racer (`ship/trike/`: trike in `buildTrike.js`, IK rider in `rider.js` reusing `frost/rider.js`'s `solve`/`aim`, world-space smoke + spray in `smokeFx.js`); V = Smoke Screen (FlameBoost with `boostName`; `parts.onBoost` drops a smoke wall).
+- **Race power-ups** (`game/RacePowerUps.js`, owned by `Race`): golden orbs between the gates give one attack per pickup, by boat (`attackOf`: trike smoke, skiff flame, dinghy punch, frost freeze, raft slash). Space/E throws it at the nearest racer ahead. Synced with `fx` kind `pu` {a, target}; the target's driver applies the hit (`controller.stun` with `frozenBy = 'pu'`, which is not sent as stone/aura; `slowOf()` feeds `trackFactor` for frozen sea and smoked bots).
+- **Coffin Boat** (`raft`): throne-boat racer (`ship/raft/`: boat, sail, candles + embers in `buildRaft.js`, IK rider in `rider.js`; bow wave reuses `dinghy/sprayFx.js`). Layout follows the reference sheet: throne just in front of the mast (`TZ`/`MZ`), sail above the rider, two bow-corner candles, flared gold horns on the mast top and yard ends, a low rail aft. The great sword is `makeSword()` in `rider.js` (one on his back, one in his hand shown only while swinging). V = Ghost Wind; race attack Phantom Slash (`slash`): `RacePowerUps.#launch` calls `ship.parts.onAttack?.(kind)`, which starts the rider's draw-and-cut (`SWING` 0.75 s, right-hand key poses), and the slash projectile waits `SLASH_DELAY` (0.36 s) so it leaves on the down-stroke. Any boat can implement `parts.onAttack` to animate its own attack.
+- **Driftwood Dinghy** (`dinghy`): rowing-boat racer (`ship/dinghy/`: boat + oar stroke cycle in `buildDinghy.js`, IK rower in `rower.js`, splashes + bow wave in `sprayFx.js`). The boat sits `LIFT` above the waterline so the sea surface does not cover its interior. V = Oar Rush (FlameBoost with `boostName`).
+- **Ember Skiff** (`skiff`): one-man racing skiff, engine-driven (`racer: true` + `handling` overrides on the controller), V = Flame Boost. Built at `K` = 0.62 round a full-size captain; shader exhaust in `skiff/exhaust.js`.
 
 ---
 
@@ -77,11 +84,11 @@ src/
     PirateShip.js     the ship object: setType(), buoyancy, damage, petrify, animation
     ShipController.js sailing/sub physics, input, broadside fire, aim assist hook ({ ai: true } for bots). Handling knobs in `params`: `turnRate` 19 deg/s, `rudderSpeed` 85, `turnResponse` 2.4, `turnDrag` 0.22 (speed lost hard over), `accel` 0.6 / `decel` 0.38; steerage floor 0.4; in irons keeps 15% drive
     loft.js parts.js mergeStatic.js   procedural building blocks
-    dawn/ sovereign/ viper/ melody/ requiem/   <shape, materials, builder> per procedural ship
+    dawn/ sovereign/ viper/ melody/ requiem/ warden/ skiff/   <shape, materials, builder> per procedural ship (skiff/ also has captain.js, exhaust.js; frost/ has rider.js, iceTrail.js; trike/ has rider.js, smokeFx.js; dinghy/ has rower.js, sprayFx.js; raft/ has rider.js)
     melody/melodyBow.js   3D queen head figurehead, crowns, candy cane, sweet sticks (canvas-striped textures)
     requiem/requiemBow.js 3D horned skull figurehead with katanas, collar arcs; `taperTube()` (tube with a varying radius)
     serpents.js       Serpent's Kiss's standing serpents
-    StormLeap.js SnakeFire.js LoveBeam.js SunfireCannon.js BowCannon.js DreadAura.js SoulSiphon.js BlackHole.js TideGrip.js   ship specials
+    StormLeap.js SnakeFire.js LoveBeam.js SunfireCannon.js BowCannon.js BowBattery.js FlameBoost.js DreadAura.js SoulSiphon.js BlackHole.js TideGrip.js   ship specials
     CrewRepair.js     passive hull regen: waits `delay` s after the last health loss, then +`rate`%/s (REPAIR_RATES)
     ShipCollisions.js ship-vs-ship: capsule hulls, push apart, speed/yaw response, ram damage (cause 'ram')
   game/
@@ -112,7 +119,7 @@ Order matters, because later systems read what earlier ones wrote:
 4. Camera (menu orbit, or `rig.update`).
 5. `ocean` and `sky` updates.
 6. `effects.update` (particles and projectiles; hit tests happen here).
-7. `storm`, `fish`, then the specials: `burst`, `snakeFire`, `loveBeam`, `sunfire`, `bowCannon`, `aura`, `soul`.
+7. `storm`, `fish`, then the specials: `burst`, `snakeFire`, `loveBeam`, `sunfire`, `bowCannon`, `battery`, `aura`, `soul`.
 8. `shipHud.update`, `menu.updateBattle()` (sunk screen / spectate bar; re-renders only when its key changes), then render.
 
 `resetShip()` (free roam respawn/repair) and `Multiplayer.respawn()` must reset every special.
@@ -123,7 +130,7 @@ Debug globals on `window`:
 - Core: `scene camera waves ocean sky`
 - Ship and play: `ship controller effects rig storm fish`
 - Multiplayer and UI: `net mp menu game`. Also handy: `mp.room`, `mp.remotes`, `mp.bots`, `mp.settings`, `mp.aliveCount`.
-- Specials: `burst snakeFire loveBeam sunfire bowCannon aura blackHole room soul`; ambient fx: `shipSong`; regen: `repair`; ship collisions: `collisions` (`collisions.params`)
+- Specials: `burst snakeFire loveBeam sunfire bowCannon battery aura blackHole room soul`; ambient fx: `shipSong`; regen: `repair`; ship collisions: `collisions` (`collisions.params`)
 
 ---
 
@@ -140,6 +147,12 @@ in a path or identifier, this is the ship:
 | Red Tempest | `tempest` (built in `PirateShip.js`) | `ArtSource/tempest`, `textures/tempest` | `build_tempest_textures.py` |
 | Golden Dawn | `dawn` / `ship/dawn/` | `ArtSource/dawn`, `textures/dawn` | `build_dawn_textures.py` |
 | Crimson Sovereign | `sovereign` / `ship/sovereign/` | `ArtSource/sovereign`, `textures/sovereign` | `build_sovereign_textures.py` |
+| Iron Admiral | `warden` / `ship/warden/` | `ArtSource/warden` (`atlas.png`: blueprint + texture pack), `textures/warden` | `build_warden_textures.py` |
+| Ember Skiff | `skiff` / `ship/skiff/` | `ArtSource/skiff` (`atlas.png`), `textures/skiff` (the flag is drawn by the cutter, not cut from the atlas) | `build_skiff_textures.py` |
+| Coffin Boat | `raft` / `ship/raft/` | `ArtSource/raft` (`atlas.png`: boat + round swatches; the rider is built in code), `textures/raft` | `build_raft_textures.py` |
+| Driftwood Dinghy | `dinghy` / `ship/dinghy/` | `ArtSource/dinghy` (`atlas.png`: boat + round swatches; the rower is built in code), `textures/dinghy` | `build_dinghy_textures.py` |
+| Smoke Trike | `trike` / `ship/trike/` | `ArtSource/trike` (`atlas.png`: trike + swatches; the rider is built in code), `textures/trike` | `build_trike_textures.py` |
+| Frost Cycle | `frost` / `ship/frost/` | `ArtSource/frost` (`atlas.png`: bike + ice reference; the rider is built in code, not from the sheet), `textures/frost` | `build_frost_textures.py` |
 | Serpent's Kiss | `viper` / `ship/viper/` | `ArtSource/viper`, `textures/viper` | `build_viper_textures.py` |
 | Queen's Melody | `melody` / `ship/melody/` | `ArtSource/melody`, `textures/melody` | `build_melody_textures.py` |
 | Black Requiem | `requiem` / `ship/requiem/` | `ArtSource/requiem`, `textures/requiem` | `build_requiem_textures.py` |
@@ -154,8 +167,8 @@ Each entry in `SHIP_TYPES` has these fields:
 |---|---|
 | `id`, `name`, `blurb` | Identity; the blurb is shown in the ship picker |
 | `kind` | `'procedural'` (built in code) or `'model'` (GLB/FBX in `Art/models`) |
-| `builder` | For procedural ships: `'dawn'`, `'sovereign'`, `'viper'`, `'melody'`, `'requiem'`; omitted = Red Tempest |
-| Ability flags | `stormLeap`, `snakeFire`, `heartBeam`, `sunfireCannon`, `bowCannon`, `dreadAura`, `soulSiphon`, `blackHole`, `tideGrip`, `submarine`, `serpents`; ambient: `shipSong` |
+| `builder` | For procedural ships: `'dawn'`, `'sovereign'`, `'warden'`, `'skiff'`, `'frost'`, `'trike'`, `'dinghy'`, `'raft'`, `'viper'`, `'melody'`, `'requiem'`; omitted = Red Tempest |
+| Ability flags | `stormLeap`, `snakeFire`, `heartBeam`, `sunfireCannon`, `bowCannon`, `bowBattery`, `flameBoost`, `frostSprint` (+ `boostName`), `dreadAura`, `soulSiphon`, `blackHole`, `tideGrip`, `submarine`, `serpents`; ambient: `shipSong` |
 | Model only | `file`, `node`, `bow` (`'+x'`, `'+z'`…), `length`, `waterline` (fraction of height), `cannonsPerSide`, `flag`, `paddleWheels` |
 
 ### 5.2 What every ship must provide
@@ -178,6 +191,7 @@ Each entry in `SHIP_TYPES` has these fields:
     - `paddleWheels`, plus `ship.wheelRadius`
     - `sunfire: { barrel, muzzle, retracted, extended, jaw, jawOpen }`
     - `bowCannon: { group, base, axis, muzzle, kick }`
+    - `bowBattery: [{ group, base, muzzle, kick }]` (three guns, starboard → port)
 
 Anything that moves must go in the **`dynamic` set passed to `mergeStatic(body, dynamic)`**.
 Everything else gets merged into a few big meshes per material (about 20–30 draw calls per ship).
@@ -222,6 +236,12 @@ the current ship has its flag, so one key can serve different ships.
 | Golden Dawn | `StormLeap`: hold to charge, arc preview, leap | `SunfireCannon`: jaw opens, cannon out, beam |
 | Serpent's Kiss | `SnakeFire`: fire cone from the serpents | `LoveBeam`: hearts that petrify for 3 s |
 | Crimson Sovereign | – | `BowCannon`: huge exploding ball |
+| Iron Admiral | – | `BowBattery`: three bow chasers fire 0.16 s apart, fanned ±0.05 rad (aim assist solves the arc for the centre gun); heavy shells (`heavy: true`, 2.2× ball size) explode on impact for 2× `cannonDamage` each (12% at the default 6, `cause 'battery'`); 14 s cooldown |
+| Ember Skiff | – | `FlameBoost`: `controller.boost = 1`, `boostTime = 3`; racer drive speed × (1 + `boostSpeed` 0.7), accel × 2.5; flames scale with `ship.boost`; 9 s cooldown |
+| Coffin Boat | – | `FlameBoost` as Ghost Wind (`boostName`); `parts.onBoost()` flares the candles |
+| Driftwood Dinghy | – | `FlameBoost` as Oar Rush (`boostName`); `parts.onBoost()` throws big splashes |
+| Smoke Trike | – | `FlameBoost` as Smoke Screen (`boostName`); `parts.onBoost()` drops a wall of smoke |
+| Frost Cycle | – | `FlameBoost` as Frost Sprint (`boostName`); `FlameBoost.burst` calls `ship.parts.onBoost()` (an ice burst) instead of muzzle puffs |
 | Red Tempest | – | `DreadAura`: red dome, stuns ships in 100 m for 4 s, 15% damage |
 | Queen's Melody | – | `SoulSiphon`: music-note volley homes in on the nearest enemy (170 m); the first note to land steals 15% hull; the soul flies back and heals 15% |
 | Black Requiem | – | `BlackHole`: 100 m dark vortex (wave-draped polar grid + black orb); drags every enemy ship toward the caster for 4.5 s, stopping ~22 m out; 15% (`cause 'blackhole'`) to every ship still inside when it collapses |
@@ -272,7 +292,7 @@ class MySpecial {
    - if it damages ships, add it to the `extraTargets` wiring in `begin()`/`#stopBattle()` so bots can be hit
 6. HUD:
    - **G row** (`sh-burst-row`): `ShipHud` switches the label between Snake Fire and Storm Leap. Add a branch for a new one.
-   - **V row** (`sh-heart-row`): shows the first available of `[heart, sunfire, bow, aura, soul]`, using its `label` and `statusText`. Add your object to that list.
+   - **V row** (`sh-heart-row`): shows the first available of `[heart, sunfire, bow, battery, aura, soul, blackHole, room]`, using its `label` and `statusText`. Add your object to that list.
    - Add a `help-*` line in `index.html` and toggle it in `ShipHud`.
    - If it damages ships, add a toast cause (`cause` key passed to `ship.damage`) to the cause map in `ShipHud`.
 7. Document it in the README.
@@ -281,7 +301,7 @@ class MySpecial {
 
 | Call | Behaviour |
 |---|---|
-| `fireBall(pos, dir, carrier, speed, owner, { big })` | Gravity, sub-stepped; dies in the water (splash). `big` = 4.5× size, explodes (`bigBlast`) and calls `effects.onBigImpact(p, ball)` |
+| `fireBall(pos, dir, carrier, speed, owner, { big, heavy })` | Gravity, sub-stepped; dies in the water (splash). `big` = 4.5× size, explodes (`bigBlast`) and calls `effects.onBigImpact(p, ball)`. `heavy` = 2.2× size, small blast on a hit, no splash damage. Damage multipliers/causes live in `Multiplayer.ballMul` / `ballCause` |
 | `fireTorpedo(pos, dir, owner, speed)` | No gravity, runs under the surface, 7 s life |
 | `fireHeart(pos, dir, owner, speed, life)` | No gravity, ignores the water, `heart: true` |
 
@@ -310,6 +330,7 @@ monster). Return `true` to consume the ball.
 - **Sinking:** the victim sends `sunk { by }`; the server credits `lastAttacker`.
 - **Game modes** (`settings.mode`):
   - `'last'` = last ship standing. The server marks a player `out` once `deaths >= settings.lives`. `sunk` then carries `{ out, alive }`.
+  - `'race'` (hosted from the Race Mode menu; the race lobby shows `RACE_FIELDS` and only racer ships; `settings.track` picks the layout): on `start` the server puts anyone not on a racer ship (`RACE_SHIPS`) in a `'skiff'` (old pick kept in `p.pick`, restored by `endRound`), lines them up with `gridFor` and sends those spawns. Clients build the same `RaceCourse` (seeded by `startTime`), `Race.js` holds everyone through the 5 s countdown, tracks gates and sends `finish { time }` (bots: the host, `as`). The server sets `place` / `raceTime`, scores `players − place + 1`, broadcasts `finish { id, place, time }`, and `checkRaceDone` ends the round when everyone has finished or 60 s after the winner (`RACE_GRACE_MS`). Sinkings don't score; ram damage is off; sea beasts don't spawn; `Race` sets `waves.params.calm = RACE.calm` (0.5) for the round and back to 1 on dispose. Each frame `Race.update` (and `BotShip` for bots) calls `course.collide` (islands are solid) and sets `controller.trackFactor` from `course.trackFactor(pos)` (0.55 off the lane), which `ShipController` multiplies into the target speed. Bots steer at `course.aimPoint` (55 m down the lane, or the gate once it's close). Known gap: if hosting moves, the new host's bots start a fresh gate tracker.
   - `checkLastStanding()` ends the round when at most one ship is left (only if the round started with 2 or more entrants). It runs after each `sunk` and each `leave`.
   - Eliminated clients don't respawn. 3 s after sinking, `Multiplayer.#spectate()` points `rig.target` at a surviving ship and sets `mp.outChoice`.
   - **Spectating:** `mp.spectateTargets` = remotes still afloat and not `out`. `mp.spectateStep(±1)` cycles them (bar arrows, `←`/`→`, `A`/`D`, `N`). `#watch(r)` switches the rig to follow mode on that ship.
@@ -329,7 +350,7 @@ These live in `DEFAULT_SETTINGS` in `Multiplayer.js`. The UI rows are `MOD_FIELD
 
 | Key | Values | Applied in |
 |---|---|---|
-| `weather` | `clear` / `thunder` / `candy` / `fish` | `begin()` → `storm.setPreset` |
+| `weather` | `clear` / `thunder` / `candy` / `fish` / `random` | `begin()` → `storm.setPreset`; `random` re-rolls every `WEATHER_SHIFT` (40 s) of round time (`#updateWeather` in `update()`), never the same twice in a row; the sequence is hashed from the round's `startTime`, so every client and late joiner sees the same sky. Current pick in `mp.weather` |
 | `seaBeasts`, `beastRate` | bool; `rare` / `normal` / `frequent` | host's `update()` beast timer |
 | `fishRain` | bool | `fish.setActive` |
 | `lightning` | bool | storm strikes per minute |
@@ -358,6 +379,7 @@ These live in `DEFAULT_SETTINGS` in `Multiplayer.js`. The UI rows are `MOD_FIELD
 | `start` | server → all | `{ startTime, settings, spawns: { id: {x, z, h} }, spectate? }` |
 | `sunk` | both ways | Client sends `{ by, as? }`. Server broadcasts `{ id, by, out, alive }` |
 | `end` | server → all | `{ winner, reason? }` (`reason: 'last'` = last ship standing) |
+| `finish` | both ways | Race: client sends `{ time, as? }`; server broadcasts `{ id, place, time }`. `room` players also carry `place`, `raceTime` |
 | `takeover` | client → server → all | Client sends `{ id: botId }`; server broadcasts `{ id, bot, name }`. Only when the sender is out and no human is still fighting (see 7.1) |
 | `left` | server → all | `{ id, name }` (also sent when a bot is removed) |
 | `add_bot` / `remove_bot` / `bot_ship` | host → server | `{ ship }` / `{ id }` / `{ id, ship }`. `add_bot` is refused mid-round in last-standing mode |
@@ -366,12 +388,13 @@ These live in `DEFAULT_SETTINGS` in `Multiplayer.js`. The UI rows are `MOD_FIELD
 
 | Message | Payload | Notes |
 |---|---|---|
-| `state` | `{ x, z, h, sail, rud, brace, heel, hp, sink, dp, dpp, air, pt, hk }` | About 15 Hz. Remotes interpolate 120 ms behind. `pt` = petrified, `hk` = Aura-stunned |
-| `fire` | `{ side, i, p, d, v, kind }` | `kind`: none (ball), `'torpedo'`, `'big'` (Sovereign bow cannon, `side: 'bow'`) |
+| `state` | `{ x, z, h, sail, rud, brace, heel, hp, sink, dp, dpp, air, pt, hk, rp? }` | About 15 Hz. Remotes interpolate 120 ms behind. `pt` = petrified, `hk` = Aura-stunned, `rp` = race gates passed |
+| `fire` | `{ side, i, p, d, v, kind }` | `kind`: none (ball), `'torpedo'`, `'big'` (Sovereign bow cannon, `side: 'bow'`), `'battery'` (Iron Admiral, `side: 'bow'`, `i` = gun 0–2; one message per shell) |
 | `fx` | `{ kind, ... }` | See the list below |
 
 `fx` kinds:
 
+- `boost`: Flame Boost (no payload): bigger exhaust flames on the sender's skiff.
 - `burst`: Storm Leap: `p`, `d`, `dist`, `dur`.
 - `fire`: Snake Fire: `dur`.
 - `heart`: Love Beam: `p`, `d`.
@@ -388,6 +411,7 @@ therefore have the same `parts` (`sunfire`, `bowCannon`, `mouths`…) and specia
 
 - **Server** (`rooms.js`):
   - Bots are room players with `bot: true` and no socket; they count toward `MAX_PLAYERS` (8).
+  - **Add bot** always adds an Iron Admiral (`BOT_SHIP = 'warden'` in `shipTypes.js`, used by `Menu.js`). The host can still switch a bot's ship from its row in the lobby, and players can pick the Iron Admiral too.
   - Host-only messages: `add_bot { ship }`, `remove_bot { id }`, `bot_ship { id, ship }`.
   - Any relayed message, and `sunk`, may carry `as: botId`. The server accepts it only from the host and only for that host's bots, then stamps `from = botId`.
   - The room closes when no humans are left. Hosting moves to a human.
@@ -410,7 +434,7 @@ therefore have the same `parts` (`sunfire`, `bowCannon`, `mouths`…) and specia
 
 ### 7.5 Testing multiplayer alone
 
-- **Hosting from this machine:** `npm run dev` serves `http://localhost:5173` and the LAN address (`curl http://localhost:5173/__lan` prints it). Over the internet: `npm run build`, `npm start` (port 8080), then `cloudflared tunnel --url http://localhost:8080` (see the README).
+- **Hosting from this machine:** `npm run dev` serves `http://localhost:5173` and the LAN address (`curl http://localhost:5173/__lan` prints it). `Menu.js` fetches `/__lan` once (dev only) and, when the page is on localhost, `#lanUrl()` builds `http://<ip>:<port>`: shown on the main menu (`.lan-link`, Copy) and in each lobby as an invite link `…/?join=CODE`. On load, a `?join=` param is stripped from the URL and opens `showJoin` with the code prefilled. `#copy()` falls back to `execCommand('copy')` because the clipboard API needs a secure page (plain-http LAN addresses aren't). Over the internet: `npm run build`, `npm start` (port 8080), then `cloudflared tunnel --url http://localhost:8080` (see the README).
 - **Restart after server changes:** `npm run dev` restarts itself when `server/rooms.js` changes, but `npm start` doesn't: rebuild and **restart `npm start`** after any change.
 - **Quickest:** host a room, press **Add bot** a few times, and start. Bots exercise hits, sinking, scoring and last-standing ends with a single tab.
 - **Two humans:**

@@ -10,9 +10,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How good the bots are (lobby mod "Bot skill"). */
 export const BOT_SKILL = {
-  easy:   { think: 0.8,  scatter: 0.07, range: 130, reload: 1.6, arc: 22 },
-  normal: { think: 0.45, scatter: 0.035, range: 165, reload: 1.15, arc: 30 },
-  hard:   { think: 0.25, scatter: 0.012, range: 200, reload: 1.0, arc: 36 },
+  // pace / boost: race mode (speed factor, chance to fire the flame boost when it's ready)
+  easy:   { think: 0.8,  scatter: 0.07, range: 130, reload: 1.6, arc: 22, pace: 0.86, boost: 0.25 },
+  normal: { think: 0.45, scatter: 0.035, range: 165, reload: 1.15, arc: 30, pace: 0.94, boost: 0.5 },
+  hard:   { think: 0.25, scatter: 0.012, range: 200, reload: 1.0, arc: 36, pace: 1.0, boost: 0.9 },
 };
 
 /**
@@ -41,6 +42,8 @@ export class BotShip extends RemoteShip {
     this.wander = Math.random() * Math.PI * 2;
     this.lastAttacker = null;
     this.sinking = null;
+    this.race = mp.race?.tracker() ?? null; // race mode: its own gates / laps
+    this.boostCd = 2 + Math.random() * 4;
     this.respawn(spawn);
   }
 
@@ -52,6 +55,7 @@ export class BotShip extends RemoteShip {
   push() {}
 
   respawn(sp) {
+    if (!sp && this.race && this.mp.race) sp = this.mp.race.respawnPoint(this.race);
     if (!sp) {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 120;
       sp = { x: Math.cos(a) * r, z: Math.sin(a) * r, h: Math.random() * Math.PI * 2 };
@@ -99,9 +103,30 @@ export class BotShip extends RemoteShip {
   }
 
   // ------------------------------------------------------------------ AI
+  /** Race: follow the lane (a point ahead down the track, the gate itself once it's close), boost on the straights. */
+  #thinkRace() {
+    const { ship, controller: c } = this;
+    const pos = ship.position, course = this.mp.race.course;
+    const sk = this.skill;
+    const lane = (this.id % 3 - 1) * 9; // spread the pack across the lane
+    const g = course.aimPoint(pos, this.race.passed, 55, lane);
+    this.desired = Math.atan2(g.x - pos.x, g.z - pos.z);
+    c.sailTarget = 1;
+    const err = Math.abs(wrap(this.desired - c.heading));
+    const ahead = course.aimPoint(pos, this.race.passed, 140, 0); // a straight: the lane far ahead is still dead ahead
+    const straight = Math.abs(wrap(Math.atan2(ahead.x - pos.x, ahead.z - pos.z) - c.heading)) < 0.2;
+    if (this.boostCd <= 0 && err < 0.25 && straight && Math.random() < sk.boost) {
+      c.boost = 1;
+      c.boostTime = 3;
+      this.boostCd = 9 + Math.random() * 4;
+      this.mp.sendAs(this.id, 'fx', { kind: 'boost' });
+    }
+  }
+
   #think() {
     const { ship, controller: c, mp } = this;
     const sk = this.skill;
+    if (this.race) return this.#thinkRace();
     const pos = ship.position, h = c.heading;
     const sub = !!ship.def?.submarine;
     // nearest enemy
@@ -156,7 +181,17 @@ export class BotShip extends RemoteShip {
     const { ship, controller: c, mp } = this;
     c.params.speedFactor = mp.controller.params.speedFactor; // weather (cotton candy slime)
     c.params.reloadTime = mp.controller.params.reloadTime * this.skill.reload; // slower reloads on easy
-    if (!this.sinking) {
+    if (this.race) {
+      this.boostCd -= dt;
+      c.params.speedFactor *= this.skill.pace ?? 1; // race: easy bots are a touch slower
+      const course = mp.race?.course;
+      if (course) { course.collide(ship, c); c.trackFactor = course.trackFactor(ship.position) * (mp.race.powerUps?.slowOf(this.id, ship.position) ?? 1); }
+      if (!mp.race?.started) { c.speed = 0; c.sailTarget = 0; c.boost = 0; this.desired = c.heading; }
+      else if (!this.sinking && this.race.update(ship.position)) {
+        mp.sendAs(this.id, 'finish', { time: +mp.race.clock.toFixed(2) });
+      }
+    }
+    if (!this.sinking && (!this.race || mp.race?.started)) {
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
         this.thinkT = this.skill.think * (0.7 + Math.random() * 0.6);
@@ -201,7 +236,8 @@ export class BotShip extends RemoteShip {
           sail: +c.sail.toFixed(2), rud: +(c.rudder * DEG).toFixed(3), brace: +(c.brace ?? 0).toFixed(3),
           heel: +ship.heel.toFixed(3), hp: +ship.health.toFixed(1), sink: +(ship.sink ?? 0).toFixed(2),
           dp: +(ship.depth ?? 0).toFixed(2), dpp: +(ship.divePitch ?? 0).toFixed(3), air: +(ship.air ?? 0).toFixed(2),
-          pt: c.frozen > 0 && c.frozenBy !== 'aura' ? 1 : 0, hk: c.frozen > 0 && c.frozenBy === 'aura' ? 1 : 0,
+          pt: c.frozen > 0 && c.frozenBy !== 'aura' && c.frozenBy !== 'pu' ? 1 : 0, hk: c.frozen > 0 && c.frozenBy === 'aura' ? 1 : 0,
+          ...(this.race && { rp: this.race.passed }),
         },
       });
     }

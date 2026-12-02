@@ -12,7 +12,7 @@ export class BowCannon {
   constructor({ ship, controller, effects }) {
     Object.assign(this, { ship, controller, effects });
     this.params = {
-      cooldown: 20,     // seconds, restarts after every use
+      cooldown: 16,     // seconds, restarts after every use
       speed: 85,        // m/s muzzle velocity
       elevation: 0.12,  // radians up when there's nothing to aim at (~330 m)
       recoil: 2.5,      // m/s pushed backwards

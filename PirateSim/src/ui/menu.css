@@ -140,3 +140,8 @@
 }
 #outui .spec-actions { display: flex; gap: 8px; }
 #outui .menu-btn.small { width: auto; margin: 2px 0; padding: 7px 12px; font-size: 14px; }
+.menu-btn.race { background: linear-gradient(#ffb347, #e8601e); color: #2a1406; box-shadow: 0 3px 0 #7a2c08; margin-top: 4px; }
+
+.lan-link { margin: 6px 0 4px; font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lan-link a, .room-code a { color: #ffd27a; font-weight: 600; }
+.lan-link .menu-btn, .room-code #l-link { width: auto; flex: none; padding: 4px 10px; margin: 0; }

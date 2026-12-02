@@ -1,7 +1,7 @@
 # PirateSim
 
 A pirate ship battle game in the browser (Three.js + Vite): a real-time Gerstner-wave ocean, weather,
-sea monsters, seven ships with special attacks, and multiplayer battles with bots.
+sea monsters, eight ships with special attacks, and multiplayer battles with bots.
 
 For development notes (architecture, recipes for new ships/specials/mods, multiplayer protocol, testing) see **[DEV_GUIDE.md](DEV_GUIDE.md)**.
 
@@ -12,7 +12,8 @@ npm install
 npm run dev
 ```
 Then open http://localhost:5173. Other devices on the same Wi-Fi/LAN open the *Network* address
-Vite prints (e.g. `http://192.168.1.23:5173`, also shown in the battle lobby). To play over the
+Vite prints (e.g. `http://192.168.1.23:5173`). The main menu shows it as a link with a Copy button, and every
+lobby has an **invite link** (`?join=CODE`) that drops friends straight onto the Join screen with the code filled in. To play over the
 internet see [Playing together](#playing-together).
 
 **itch.io build:** `npm run build:itch` builds with `.env.itch` (the hosted room server address) and writes
@@ -30,22 +31,26 @@ The game opens on a **title menu**:
   bursts (`B`), and the full settings panel.
 - **Host Battle** - creates a room with a 5-character **code** and opens the lobby. The lobby
   shows the code and the address friends should open. As host you pick the **mods**:
-  weather, *sea beasts spawn at random* (+ how often), fish rain, lightning strikes ships,
-  cannon aim assist, cannonball damage, the **game mode** (last ship standing + lives, or first
+  weather (or 🎲 random: it changes every 40 seconds), *sea beasts spawn at random* (+ how often), fish rain, lightning strikes ships,
+  cannon aim assist, cannonball damage, the **game mode** (last ship standing + lives, first
   to N sinkings), bot skill and **crew repairs** (off / slow / normal / fast). Start whenever
   you like; people can also join a battle already in progress.
 - **Join Battle** - type the host's code.
+- **🏁 Race Mode** - its own menu: pick a **one-man ship** (only those race; they don't appear in
+  battles), then **Host Race** (race lobby: track, laps, weather, lightning, fish rain, bot skill) or
+  **Join Race**. Start with nobody else for a solo time trial.
 
 **Choosing a ship:** the main menu has a ship picker (◀ ▶). The ship you pick sails in the
 background of the menu, is the one you use in Free Roam, and is the one you bring to battles.
 In the lobby every crew's ship is listed and you can still switch with the *Your ship* dropdown.
-Ships: **Red Tempest** (dragon-figurehead three-master, 12 guns), **Golden Dawn** (lion-sun ship, 8 guns),
+Bots added in the lobby sail the **Iron Admiral** (the navy ship); the host can still switch a
+bot's ship in its row. Ships: **Red Tempest** (dragon-figurehead three-master, 12 guns), **Golden Dawn** (lion-sun ship, 8 guns),
 **Crimson Sovereign** (crimson-sailed galleon with a gold bow cage, giant bow cannon and mermaid,
-12 guns), **Serpent's Kiss** (serpent-drawn palace galleon, 8 guns), **Queen's Melody**
+12 guns), the **Iron Admiral** (navy three-master with a three-gun bow battery, 12 guns), **Serpent's Kiss** (serpent-drawn palace galleon, 8 guns), **Queen's Melody**
 (a cake of a galleon, 10 guns), the **Black Requiem** (a dread pirate's ship between two giant logs,
-10 guns) and the **Abyss Diver** (submarine, torpedoes). All but the Polar
-Tang (a 3D model) are built in code from their reference art (`ArtSource/tempest`,
-`ArtSource/dawn`, `ArtSource/sovereign`, `ArtSource/viper`, `ArtSource/melody`, `ArtSource/requiem`),
+10 guns) and the **Abyss Diver** (submarine, torpedoes) - plus the one-man racers, the **Ember Skiff**, the **Frost Cycle**, the **Smoke Trike**, the **Driftwood Dinghy** and the **Coffin Boat** (race mode only). All but the Abyss
+Diver (a 3D model) are built in code from their reference art (`ArtSource/tempest`,
+`ArtSource/dawn`, `ArtSource/sovereign`, `ArtSource/warden`, `ArtSource/skiff`, `ArtSource/frost`, `ArtSource/trike`, `ArtSource/dinghy`, `ArtSource/raft`, `ArtSource/viper`, `ArtSource/melody`, `ArtSource/requiem`),
 so their sails furl and billow, flags fly, yards brace and the helm turns.
 
 **Dread Aura (Red Tempest only):** press **`V`**: the ship gathers itself in a red aura with
@@ -54,7 +59,7 @@ and black lightning dancing on its front and a shockwave ring on the water. Ever
 front passes is **knocked out for 4 s** (stops dead; no steering, guns or specials - that player
 sees "Overwhelmed by the Dread Aura!" and their ship crackles with dark red sparks) and takes **15%**
 damage. The sea monster is stunned in place too. Your own ship is unaffected. It then recharges
-for 25 s. Synced in battles (works on players and bots). Tune it in `src/ship/DreadAura.js`.
+for 20 s. Synced in battles (works on players and bots). Tune it in `src/ship/DreadAura.js`.
 
 **Queen's Melody** (procedural, textures cut from `ArtSource/melody` by
 `tools/build_melody_textures.py`): a long three-master painted like a layer cake - chocolate keel,
@@ -84,7 +89,7 @@ queen head and curves in on the target on fanned-out arcs, bursting into pink sp
 hit. The first note to land steals the life - the target loses **15% hull** (the monster loses
 10 health) - and a ghostly soul drifts back to her ship; when it arrives, the Queen's Melody
 **heals 15%**. If nothing is in reach it says so and no cooldown is
-used. It then recharges for 20 s. Synced in battles (works on players and bots). Tune it in
+used. It then recharges for 16 s. Synced in battles (works on players and bots). Tune it in
 `src/ship/SoulSiphon.js`.
 
 **Black Requiem** (procedural, textures cut from `ArtSource/requiem` by
@@ -105,7 +110,7 @@ riding the waves, a glowing purple rim, and a black orb with a spinning ring han
 masts. For **4.5 s** every enemy ship inside is **dragged toward you** (15 m/s at the edge, up to
 24 m/s near the middle; they can still steer and shoot, and the pull stops ~22 m out so they end
 up alongside - where ship collisions take over). Dark wisps stream in from the edge. Then the
-darkness collapses into the orb with a purple burst, and every enemy ship still inside takes **15%** damage. It recharges for 30 s. Synced in battles
+darkness collapses into the orb with a purple burst, and every enemy ship still inside takes **15%** damage. It recharges for 24 s. Synced in battles
 (works on players and bots; the dragged player sees a toast). Tune it in `src/ship/BlackHole.js`.
 
 **Tide Grip (Abyss Diver only):** press **`V`**: a translucent pale-blue dome with a faint
@@ -113,13 +118,13 @@ turning grid spreads out to **100 m** round the submarine (it works surfaced or 
 it stands, every enemy ship inside is **lifted out of the sea to ~18 m**, hangs there helpless
 (no steering, guns or specials - that player sees "Lifted!"), then **drops back** and takes **15%**
 damage in a big splash (camera shake for the victim). Deep subs (> 4 m) are out of reach. It
-recharges for 25 s. Synced in battles (works on players and bots; a drop that sinks a ship counts
+recharges for 20 s. Synced in battles (works on players and bots; a drop that sinks a ship counts
 as the caster's kill). Tune it in `src/ship/TideGrip.js`.
 
 **Storm Leap (Golden Dawn only):** hold **`G`** to charge (2.5 s to full). A dashed golden arc and a
 landing ring + light beam show where you will land (60 m at a tap, up to 300 m fully charged;
 the HUD shows charge and distance). Release to blast out of the stern and fly the arc; you
-splash down with some speed carried over. It then recharges for 20 s (the timer restarts after
+splash down with some speed carried over. It then recharges for 16 s (the timer restarts after
 every use). Other players see the blast, the flight and the splash. Tune it in
 `src/ship/StormLeap.js` (`params`).
 
@@ -135,13 +140,105 @@ back and fires one huge cannonball in an arc. It aims for a target ahead (sea mo
 ship, solving the elevation for the arc), otherwise it lobs about 250 m straight ahead. It
 explodes on impact: a direct hit takes 30% off an enemy ship (5x a normal ball) or 60 off the
 sea monster, and if it lands in the water within 14 m of a ship the blast still does 12%. The
-recoil slows you a little. It then reloads for 20 s. Tune it in `src/ship/BowCannon.js`.
+recoil slows you a little. It then reloads for 16 s. Tune it in `src/ship/BowCannon.js`.
+
+**Iron Admiral** (procedural, built from the blueprint & texture pack in `ArtSource/warden/atlas.png`, cut by
+`tools/build_warden_textures.py`): a navy three-master - a blue planked hull with two tan gun strips of round
+ports and a white wale, white rails, a white balustrade round the raised stern castle, a row of arched stern
+windows and quarter windows, a deckhouse amidships, a white scroll figurehead over blue waves at the bow with
+anchors at the cheeks, white sails with a navy anchor emblem on the courses and blue-and-white striped topsails,
+two jibs on the bowsprit and striped pennants. 6 cannons a side.
+
+**Bow Battery (Iron Admiral only):** press **`V`**: the three heavy chasers side by side on the forecastle fire
+one after another (left, centre, right), a slightly fanned volley of heavy shells. Aim assist solves the arc
+for a target ahead (sea monster / enemy ship); otherwise they lob straight ahead. Each shell bursts on impact:
+**12%** off an enemy ship (2x a cannonball at the default damage), so a full volley on one ship is 36%.
+It then reloads for 14 s. Synced in battles (works on players and bots). Tune it in `src/ship/BowBattery.js`.
+
+**Ember Skiff** (procedural, built from the blueprint & texture atlas in `ArtSource/skiff/atlas.png`, cut by
+`tools/build_skiff_textures.py`): a small (~6 m), narrow, banana-curved one-man boat - yellow upper hull over a
+red underside, a pointed bow, two cylindrical engines at the stern with spinning fans and shader fire exhaust
+(a flickering plume with a white-hot core and ember sparks, `src/ship/skiff/exhaust.js`), one wooden mast with
+a white sail and a small flag (an original flame-and-oars emblem drawn by the cutter), a compact deck with a seat.
+Its captain (orange hat with two badges, red bead necklace, black shorts and boots) stands tall on deck and
+balances: leans into the heel, throws an arm out in turns, breathes. The boat is built at `K` = 0.62 of its
+working size round a full-size captain (`skiffShape.js`). It has no sails to trim - the engines always drive
+it (`racer: true`) - and it is a race-mode ship (one-man ships only race; it has no cannons).
+
+**Frost Cycle** (procedural; bike parts and ice cut from `ArtSource/frost/atlas.png` by
+`tools/build_frost_textures.py`): a vintage step-through bicycle - dark teal double-curved frame, chrome fork and
+swept-back bars with black grips and brake levers, sprung leather saddle, chainring, a running chain, fenders, a
+lamp - ridden across the sea on a road of ice it freezes under its wheels. Its rider (an original design: grey knit
+beanie, curly black hair, round yellow-tinted glasses, long grey-green coat with a thick fur collar, white V-neck,
+dark trousers, brown gloves, leather boots) is posed with IK every frame: he pedals, steers, leans into turns, his
+coat tails stream back and flutter, and when the bike stops he steps off and stands beside it (and hops back on).
+The ice road (`src/ship/frost/iceTrail.js`) is a ribbon laid on the waves under the wheels that thins and fades as it
+melts behind, with crystal spikes shooting up along its edges, frost kicked up at the wheels, white cracks across
+fresh ice and a soft blue glow under the bike. Nimbler than the skiff, a touch less top speed.
+
+**Smoke Trike** (procedural; paint, treads, rust, canvas, fur and smoke cut from `ArtSource/trike/atlas.png` by
+`tools/build_trike_textures.py`): a heavy amphibious military three-wheeler in scratched matte green - big knobby
+tyres with star-bolt hubs, riveted fenders with rusty straps, a V-twin, a springer fork with a headlight and tall
+ape-hanger bars, an original stencilled "07", and two tall exhaust stacks that billow grey smoke (thicker with the
+throttle). Spray flies off the rear tyres in rooster tails and a bow wave peels off the front one. Its rider (an
+original design: grey hair slicked back, stubble, white canvas jacket with navy trim and a dark green fur collar,
+charcoal vest, navy trousers, black gloves and boots) is posed with IK; his jacket hem flaps in the wind.
+The fastest racer flat out, but slow to get going and wide in the turns.
+
+**Race power-ups:** rows of golden orbs float across the lane between the gates. Sail through one and you hold
+one attack (one at a time; the orb comes back after 5 s). Press **`Space`** (or `E`) to throw it at the racer in
+front of you (the nearest one ahead within 140 m - a red ring marks who you'd hit). The attack depends on your boat:
+
+| Boat | Attack | What it does |
+| --- | --- | --- |
+| Smoke Trike | 💨 Smoke Bomb | a smoke shell bursts over the target: their whole screen fills with smoke for 5 s (bots slow down, blind) |
+| Ember Skiff | 🔥 Flame Shot | a fireball: the target is stunned, dead in the water, for 1.6 s |
+| Driftwood Dinghy | 👊 Rocket Punch | the rower's arm stretches out to the target and punches it off its line (knocked aside, slowed, 0.7 s stun) |
+| Coffin Boat | 🗡️ Phantom Slash | the rider draws the great sword off his back and swings it; a green crescent of sword-wind leaves on the down-stroke, skims the sea and cuts the target: knocked back, 1.1 s stun |
+| Frost Cycle | ❄️ Frost Snare | an ice shard: the sea round the target freezes for 5 s; anyone on the ice (not you) crawls at 40% speed |
+
+Code: `src/game/RacePowerUps.js` (orbs, targeting, projectiles, hits, the smoke overlay; tune it in `PU`). Every
+client draws every attack (`fx` message `pu`); the hit is applied by whoever drives the target (the player for their
+own boat, the host for its bots). Bots pick up orbs too and throw what they hold once someone is in front of them.
+
+**Coffin Boat** (procedural; wood, gold, sail canvas, velvet, leather and the green flame cut from
+`ArtSource/raft/atlas.png` by `tools/build_raft_textures.py`): a narrow coffin-shaped boat of dark weathered wood
+with worn gold rails, scrolling side ornaments and straps and a low rail aft; a velvet throne set just in front of a
+tall mast whose top and cross-shaped yard end in curling gold horns, a tattered, festooned black sail billowing above
+the rider, and two drippy candles on the bow corners burning with eerie green flames that shed embers and green smoke. Its rider (an original design: silver hair in a
+tail, charcoal long coat lined with burgundy velvet, black leather gloves and boots) carries a huge black curved
+sword on his back - gold crossguard set with blue stones, white-wrapped grip; for Phantom Slash he draws it, swings,
+and the green crescent leaves on the down-stroke
+lounges on the throne, his gaze sweeping the sea. Well balanced. **Ghost Wind (V):** the usual burst of speed; the
+candles roar and the sail fills.
+
+**Driftwood Dinghy** (procedural; oak, straw, canvas and spray cut from `ArtSource/dinghy/atlas.png` by
+`tools/build_dinghy_textures.py`): a small double-ended rowing boat of weathered, salt-stained oak - lapped planks,
+ribs, floorboards, carved scrolls curling over the stem and sternpost, rope-lashed oarlocks, an iron-hooped barrel in
+the stern and a rope-tied canvas sack in the bow. Its rower (an original design: wide straw sun hat with a navy band,
+short messy dark hair, white-and-navy striped knit shirt, orange neckerchief, rolled khaki trousers, sandals) pulls
+two long oars through a real stroke - sweep, dip, feather - that quickens with speed; the blades splash in and out,
+the inside oar holds water in turns and a bow wave peels off the stem. Quickest off the line and the tightest
+turner, but the lowest top speed.
+
+**Oar Rush (Driftwood Dinghy only):** press **`V`**: a mighty double stroke throws up a wall of spray and the
+same ~1.7x burst for 3 s. Shares `src/ship/FlameBoost.js` (`src/ship/dinghy/sprayFx.js` draws the water).
+
+**Smoke Screen (Smoke Trike only):** press **`V`**: the same ~1.7x burst for 3 s, and the stacks dump a thick wall
+of smoke behind the trike. Shares `src/ship/FlameBoost.js` (`src/ship/trike/smokeFx.js` draws the smoke and spray).
+
+**Frost Sprint (Frost Cycle only):** press **`V`**: pedal flat out (the same ~1.7x burst for 3 s as Flame Boost,
+9 s recharge) with a ring of ice crystals bursting up round the bike. Shares `src/ship/FlameBoost.js`.
+
+**Flame Boost (Ember Skiff only):** press **`V`**: both engines roar, the exhaust fire grows and the skiff
+surges to ~1.7x speed for 3 s, then recharges for 9 s. Synced (others see the big flames). Tune it in
+`src/ship/FlameBoost.js` and the skiff's `handling` in `shipTypes.js`.
 
 **Sunfire Cannon (Golden Dawn only):** press **`V`**: the lion's jaw drops open, a cannon slides out of its mouth, charges
 for a moment and fires a huge beam ahead (220 m). It locks onto a target in front of you (the sea
 monster or an enemy ship; up to 35° up / 20° to the side) and follows the ship as it turns. The
 recoil shoves the Golden Dawn backwards. A hit takes 35% off an enemy ship (once per blast) or 70 off
-the sea monster. It then recharges for 30 s. Other players see the beam and it can hit them. Tune
+the sea monster. It then recharges for 24 s. Other players see the beam and it can hit them. Tune
 it in `src/ship/SunfireCannon.js` (`params`).
 
 **Serpent's Kiss** (procedural, textures cut from `ArtSource/viper` by
@@ -151,13 +248,13 @@ figurehead. It is pulled by **two sea serpents** (green scales, cream belly, mar
 the figurehead) that stand upright out of the water beside the bow, necks arched forward over
 it, harnessed with gold chains - they sway and lean into the pull harder the faster you go - and its **side paddle wheels** (in serpent-crested housings) **turn** with its speed. Special: press **`G`** for **Snake Fire** - both serpents breathe
 fire ahead for 3 s; everything in the 65 m cone burns (the sea monster, and enemy ships in
-battles, ~6% hull per second). Timed: it recharges for 18 s after every use (HUD shows it).
+battles, ~6% hull per second). Timed: it recharges for 14 s after every use (HUD shows it).
 Tune it in `src/ship/SnakeFire.js`.
 Second special: press **`V`** for the **Love Beam** - both serpents shoot a glowing pink heart
 ahead (aim assist toward a target in front). Whatever it hits is **petrified for 3 s**: an enemy
 ship turns to grey stone, stops dead and can't steer, fire or use specials (that player sees a
 "Petrified!" countdown); the sea monster freezes mid-attack and can't slam. No damage - it sets
-up a broadside. 15 s cooldown. Synced in battles. Tune it in `src/ship/LoveBeam.js`.
+up a broadside. 12 s cooldown. Synced in battles. Tune it in `src/ship/LoveBeam.js`.
 
 **Abyss Diver** (submarine, `Art/models/abyss_diver.fbx`, flag from `ArtSource/abyss`): no sails - it runs on
 engines. `W`/`S` set the throttle (stop / half ahead / full ahead, ~13 kn, no wind needed),
@@ -178,6 +275,21 @@ Shoot enemies with your broadsides; the attacker scores a sinking. Two game mode
   handy for practice.
 - **First to N sinkings**: sunk ships always respawn after 6 s; the first captain to the limit
   wins (or endless).
+
+**🏁 Races** (from the Race Mode menu) are their own mode: one-man ships only, on a grid behind the start line.
+- **The track:** a closed 60 m lane marked by two lines of red/white buoys (gold every 6th), 8 arch gates
+  (striped pillars, a numbered banner; START · FINISH is chequered), and palm islands in the infield and
+  round the outside. Layouts: *Lagoon Oval*, *Three-Leaf Clover*, *Serpent Coast*, *Crown Reef*, or
+  🎲 a new random one every race (~1.3-1.6 km a lap).
+- **Racing:** after a 5 s countdown, sail through every gate in order for the chosen **laps** (1, 2, 3 or 5)
+  and back over the line. The next gate glows (ring + light beam). The race bar shows track/lap/gate,
+  place, time, an arrow and distance to the next gate, and the standings; a minimap (top left, turns with
+  you) shows the lane, islands, gates and every racer. Leave the lane and the rough water slows you to
+  ~55%; islands are solid. Use **`V`** (Flame Boost) on the straights.
+- The sea is calmer in a race (`RACE.calm`: half-height, shorter waves - these are boats, not galleons).
+- No cannons and no ram damage; sink (lightning) and you restart just before your last gate. Once the
+  winner finishes, the others get 60 s; then the round ends with times and points (1st = number of
+  racers, last = 1), and everyone goes back to the race lobby.
 
 When the round is won, everyone sees the winner and the scoreboard, then is taken back to the
 lobby automatically after 8 s (or straight away with *Back to lobby*). You're back on the ship
@@ -208,8 +320,9 @@ attack, anyone's cannons can wound it, and its health is shared.
 ### Playing together
 
 - **Same network (LAN):** run `npm run dev` on one computer. It prints a *Network* address
-  (e.g. `http://192.168.1.23:5173`) and the lobby shows it too. Friends open that address in
-  their browser and choose *Join Battle*. (Windows may ask to allow Node.js through the
+  (e.g. `http://192.168.1.23:5173`); the main menu shows it as a link with a Copy button. In a lobby
+  the host gets an **invite link** (`http://<address>/?join=CODE`, 🔗 Copy invite link): friends who
+  open it land on the Join screen with the room code filled in and just press Join. (Windows may ask to allow Node.js through the
   firewall - allow it on private networks.)
 - **Over the internet:** `npm run build` then `npm start` runs a single server (port 8080 or
   `PORT`) that serves the game and the rooms; host it somewhere reachable (a cloud VM, or a

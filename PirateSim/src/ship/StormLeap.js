@@ -18,7 +18,7 @@ export class StormLeap {
       chargeTime: 2.5,   // seconds to full charge
       minRange: 60,      // metres
       maxRange: 300,
-      cooldown: 20,      // seconds, restarts after every use
+      cooldown: 16,      // seconds, restarts after every use
       arcHeight: 0.18,   // peak height as a fraction of the distance
     };
     this.charging = false;

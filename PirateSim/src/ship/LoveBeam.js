@@ -23,7 +23,7 @@ function heartGeometry() {
 export class LoveBeam {
   constructor({ ship, controller, effects }) {
     Object.assign(this, { ship, controller, effects });
-    this.params = { cooldown: 15, speed: 70, range: 140, petrifyTime: 3 };
+    this.params = { cooldown: 12, speed: 70, range: 140, petrifyTime: 3 };
     this.cooldownLeft = 0;
     this.onFire = null; // (pos, dir) => void   multiplayer
     effects.heartGeo ??= heartGeometry();
