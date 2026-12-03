@@ -31,6 +31,31 @@ function saveModelPlugin() {
   };
 }
 
+/** Dev-only: save a PNG screenshot (POST body) into release/screenshots (this PC only). */
+function saveShotPlugin() {
+  return {
+    name: 'save-shot',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__save-shot', (req, res) => {
+        const name = new URL(req.url, 'http://x').searchParams.get('name') || '';
+        if (req.method !== 'POST' || !isLocal(req) || !/^[\w-]+\.png$/.test(name)) {
+          res.statusCode = 400;
+          return res.end('bad request');
+        }
+        const chunks = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          const dir = path.resolve(__dirname, 'release/screenshots');
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks));
+          res.end('ok');
+        });
+      });
+    },
+  };
+}
+
 /** Multiplayer rooms on ws://<dev server>/ws, sharing the dev server's port. */
 function multiplayerPlugin() {
   return {
@@ -57,5 +82,5 @@ export default defineConfig({
   base: './', // relative asset paths: the build also runs from a subfolder (itch.io)
   // host: true -> other computers on your network can open http://<your-ip>:5173 and join games
   server: { open: true, host: true },
-  plugins: [saveModelPlugin(), multiplayerPlugin()],
+  plugins: [saveModelPlugin(), saveShotPlugin(), multiplayerPlugin()],
 });

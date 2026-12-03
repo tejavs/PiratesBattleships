@@ -346,7 +346,8 @@ attack, anyone's cannons can wound it, and its health is shared.
   just run it again. After changing code, `npm run build` and restart `npm start`; players
   only need a normal reload (the server sends `index.html` with `no-cache`).
 - **itch.io (hosted):** the game is uploaded to itch.io and the room server runs on its own
-  (Fly.io, from `Dockerfile` + `fly.toml`). The itch build connects to `VITE_WS_URL` from `.env.itch`;
+  (Render free tier at `piratebattles.onrender.com`, built from `Dockerfile`; Fly.io config kept as an
+  always-on alternative). A sleeping free server wakes on the first connect: the game waits up to ~75 s. The itch build connects to `VITE_WS_URL` from `.env.itch`;
   the lobby shows the code with a 📋 *Copy code* button, and friends open the same itch page and
   choose *Join Battle*. Steps: [ITCH_PLAN.md](ITCH_PLAN.md), Phase 3.
 

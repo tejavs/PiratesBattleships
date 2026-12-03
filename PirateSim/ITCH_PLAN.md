@@ -34,7 +34,11 @@ Racer handling evened out 2026-12-02 (simulated laps within 0.7 s). Rider redesi
 - ✅ `Dockerfile`, `.dockerignore`, `fly.toml` (1 always-on 256 MB machine, health check).
 - ✅ Tested locally: origin/version/flood rules, host + join + battle start in two tabs.
 
-### Deploy on Render (chosen 2026-12-03: free)
+### Deploy on Render ✅ LIVE: https://piratebattles.onrender.com (`.env.itch` points at `wss://piratebattles.onrender.com/ws`)
+Tested 2026-12-03: `/healthz` ok (protocol 10); itch.io origin accepted, other sites/no origin → 403, old protocol → outdated;
+the itch zip hosted a room + bot battle through it.
+
+### Render setup (chosen 2026-12-03: free)
 Free web service: no card; sleeps after ~15 min idle, first connect then waits up to a minute. The game copes:
 `Net.connectPatiently` pokes `/healthz` to wake it and retries for 75 s, showing "⏳ Waking up the game server…".
 1. Push the repo (with the latest `PirateSim/` from `E:\Games\Web\PirateSim`) to GitHub.
@@ -76,7 +80,7 @@ Updates: pushing to GitHub redeploys the server automatically (auto-deploy); bum
   - Coffin Boat duelist (huge black sword, throne boat).
 - Optional: redraw the most recognisable jolly rogers (Golden Dawn, Red Tempest, Abyss Diver).
 
-## Phase 6 — itch page + soft launch (few h)
+## Phase 6 — itch page + soft launch ✅ uploaded and tested on itch.io (2026-12-03)
 - Kind HTML, upload zip, "played in browser", 1280×720, fullscreen button.
 - Cover 630×500, screenshots/GIF, controls, tags (pirate, naval, multiplayer, 3D). No "One Piece".
 - Restricted → test with friends → public.
