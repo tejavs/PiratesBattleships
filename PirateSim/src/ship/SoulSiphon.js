@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 import { noteMaterials } from '../fx/ShipSong.js';
 
 const SOUL = 0xd9b8ff;   // pale violet
@@ -33,7 +34,7 @@ export class SoulSiphon {
     this.onSteal = null;      // (targetId, owner) => void  apply the loss (own ship / bots)
     this.onMessage = null;    // (text) => void
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.cast();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.cast(); }
     });
   }
 
@@ -90,6 +91,7 @@ export class SoulSiphon {
 
   /** Someone else's Queen's Melody casting at `targetShip` (or the monster) - visuals only. */
   startRemote(caster, targetId, targetShip, owner) {
+    sfx.play('magic', caster?.position);
     this.#start(caster, targetId, targetShip, owner);
   }
 

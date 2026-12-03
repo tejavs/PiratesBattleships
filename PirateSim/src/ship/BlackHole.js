@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const PURPLE = new THREE.Color('#7a2cff');
 const DEEP = new THREE.Color('#1a0630');
@@ -85,7 +86,7 @@ export class BlackHole {
     this.extraTargets = null;  // () => bots (multiplayer host)
     this.localId = 'local';
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.fire(); }
     });
   }
 
@@ -123,6 +124,7 @@ export class BlackHole {
 
   /** Someone else's Black Requiem (visuals; the pull drags our ship). */
   startRemote(ship, owner) {
+    sfx.play('magic', ship?.position);
     this.#start(ship, owner);
   }
 

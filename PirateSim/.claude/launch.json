@@ -21,7 +21,7 @@
         "http.server",
         "8090",
         "--directory",
-        "C:/Users/saite/AppData/Local/Temp/claude/14265c007b131f89/6a6db5ef-b2da-4c84-83d4-797b9dbb9da9/scratchpad/itchtest"
+        "C:/Users/saite/AppData/Local/Temp/claude/a0413e693a900e8b/6a6db5ef-b2da-4c84-83d4-797b9dbb9da9/scratchpad/itchtest"
       ],
       "port": 8090
     }

@@ -41,8 +41,7 @@ export class Ocean extends THREE.Mesh {
    * @param {import('./WaveField.js').WaveField} waves
    * @param {object} sky  shared sky uniforms (see Sky.js)
    */
-  constructor(waves, sky, renderer) {
-    const resolution = 512;
+  constructor(waves, sky, renderer, { resolution = 512 } = {}) {
     const radius = 15000;
     const centerDensity = 0.012;
     const geometry = buildOceanGeometry(resolution, radius, centerDensity);

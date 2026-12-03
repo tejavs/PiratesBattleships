@@ -1,7 +1,10 @@
+import { sfx } from '../audio/Sfx.js';
 import * as THREE from 'three';
 import { RaceCourse, RACE } from './RaceCourse.js';
 import { RacePowerUps } from './RacePowerUps.js';
 
+const RESET_AFTER = 3;      // s off the lane / going the wrong way before we put you back
+const RACE_OFF_LIMIT = 6;   // m beyond the buoy line that counts as off the track
 const ORD = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] ?? 'th'}`;
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -40,6 +43,7 @@ export class Race {
   onFinish({ id, place, time }) {
     this.finishes.set(id, { place, time });
     const who = id === this.mp.id ? 'You' : this.mp.nameOf(id);
+    if (id === this.mp.id) sfx.play(place === 1 ? 'win' : 'chime');
     this.mp.hud.toast(`🏁 ${who} finished ${ORD(place)} - ${fmt(time)}`, 3.5);
   }
 
@@ -73,6 +77,7 @@ export class Race {
     // the track: islands are solid, the water beyond the marker buoys is rough (slow)
     this.course.collide(ship, controller);
     controller.trackFactor = this.course.trackFactor(ship.position) * this.powerUps.slowOf(mp.id, ship.position);
+    this.#watchLane(dt);
     // our gates
     if (this.started && !mp.sinking && this.me.update(ship.position)) {
       this.myTime = this.clock;
@@ -81,6 +86,39 @@ export class Race {
     this.course.update(dt, time, mp.waves, this.me.finished ? null : this.me.passed % this.course.gateCount);
     this.powerUps.update(dt, time);
     this.#draw();
+  }
+
+  /**
+   * Off the lane or sailing the wrong way for RESET_AFTER seconds: put back on the course
+   * (RaceCourse.resetPoint), facing the right way. A light reset - hull and cooldowns stay as they are.
+   */
+  #watchLane(dt) {
+    const { mp, course } = this;
+    const { ship, controller } = mp;
+    this.warn = null;
+    if (!this.started || this.me.finished || mp.sinking || !ship.visible || controller.frozen > 0) {
+      this.offT = this.wrongT = 0;
+      return;
+    }
+    const pos = ship.position;
+    const off = course.offTrack(pos) > RACE_OFF_LIMIT;
+    const t = course.tangents[course.nearest(pos)];
+    const fwd = Math.sin(ship.rotation.y) * t.x + Math.cos(ship.rotation.y) * t.z; // 1 = along the course
+    const wrong = !off && this.me.passed > 0 && fwd < -0.35;
+    this.offT = off ? (this.offT ?? 0) + dt : 0;
+    this.wrongT = wrong ? (this.wrongT ?? 0) + dt : 0;
+    const left = RESET_AFTER - Math.max(this.offT, this.wrongT);
+    if (off || wrong) this.warn = `${wrong ? '⚠ Wrong way! Turn around' : '⚠ Off the track! Back between the buoys'} · reset in ${Math.max(0, left).toFixed(1)} s`;
+    if (left > 0) return;
+    const sp = course.resetPoint(this.me.passed, pos);
+    ship.position.set(sp.x, ship.position.y, sp.z);
+    ship.rotation.y = sp.h;
+    Object.assign(controller, { heading: sp.h, speed: Math.min(controller.speed, 4), yawRate: 0, rudder: 0 });
+    controller.velocity.set(0, 0, 0);
+    if (ship.float) ship.float.initialised = false;
+    mp.effects?.splash?.(ship.position.clone(), 1.4);
+    mp.hud.toast(wrong ? '↩ Turned back onto the course' : '↩ Back on the track', 1.6);
+    this.offT = this.wrongT = 0;
   }
 
   // ------------------------------------------------------------------ HUD
@@ -158,9 +196,13 @@ export class Race {
     const { mp, course, me } = this;
     const c = this.clock;
     this.#drawMap();
-    this.q('#rh-off').style.visibility = this.started && !me.finished && mp.controller.trackFactor < 0.95 ? 'visible' : 'hidden';
+    const off = this.q('#rh-off');
+    off.textContent = this.warn ?? '⚠ Off the track - rough water slows you. Back between the buoys!';
+    off.style.visibility = this.started && !me.finished && (this.warn || mp.controller.trackFactor < 0.95) ? 'visible' : 'hidden';
     const count = this.q('#rh-count');
-    count.textContent = c < 0 ? String(Math.ceil(-c)) : c < 1.2 ? 'GO!' : '';
+    const label = c < 0 ? String(Math.ceil(-c)) : c < 1.2 ? 'GO!' : '';
+    if (label !== count.textContent && label) sfx.play(label === 'GO!' ? 'go' : 'beep');
+    count.textContent = label;
     const laps = course.laps, gates = course.gateCount;
     const lap = me.finished ? laps : Math.min(laps, Math.floor(Math.max(0, me.passed - 1) / gates) + 1);
     this.q('#rh-lap').textContent = me.passed === 0 ? `${course.name} · Lap 1/${laps}` : `Lap ${lap}/${laps} · Gate ${((me.passed - 1) % gates) + 1}/${gates}`;

@@ -1,3 +1,4 @@
+import { sfx } from '../audio/Sfx.js';
 import * as THREE from 'three';
 import { BowCannon } from '../ship/BowCannon.js';
 import { BowBattery } from '../ship/BowBattery.js';
@@ -644,6 +645,7 @@ export class Multiplayer {
     // sinking + respawn
     if (!this.sinking && ship.health <= 0) {
       this.sinking = { t: 0 };
+      sfx.play('sink');
       controller.setEnabled(false);
       controller.sailTarget = 0;
       this.net.send('sunk', { by: this.lastAttacker });

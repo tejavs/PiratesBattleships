@@ -1,3 +1,4 @@
+import { sfx } from '../audio/Sfx.js';
 /**
  * Synthesized storm sounds (no audio files needed): looping rain hiss and thunder
  * claps made from filtered noise. Browsers only allow audio after a click or key
@@ -27,6 +28,10 @@ export class StormAudio {
     this.master = ctx.createGain();
     this.master.gain.value = this.enabled ? 0.8 : 0;
     this.master.connect(ctx.destination);
+    // the K key mutes everything (audio/Sfx.js)
+    const mute = (m) => { this.master.gain.value = m ? 0 : (this.enabled ? 0.8 : 0); };
+    if (sfx.muted) mute(true);
+    sfx.onMute.add(mute);
 
     // rain: band-limited noise loop
     const rain = ctx.createBufferSource();
@@ -47,7 +52,7 @@ export class StormAudio {
 
   setEnabled(on) {
     this.enabled = on;
-    if (this.master) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.1);
+    if (this.master) this.master.gain.setTargetAtTime(on && !sfx.muted ? 0.8 : 0, this.ctx.currentTime, 0.1);
   }
 
   setRain(level) {

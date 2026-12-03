@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const BLUE = new THREE.Color('#8fd8ff');
 const PALE = new THREE.Color('#e8f8ff');
@@ -65,7 +66,7 @@ export class TideGrip {
     this.extraTargets = null; // () => bots (multiplayer host)
     this.localId = 'local';
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.fire(); }
     });
   }
 
@@ -102,6 +103,7 @@ export class TideGrip {
 
   /** Someone else's Polar Tang (visuals; the lift can catch our ship). */
   startRemote(ship, owner) {
+    sfx.play('magic', ship?.position);
     this.#start(ship, owner);
   }
 

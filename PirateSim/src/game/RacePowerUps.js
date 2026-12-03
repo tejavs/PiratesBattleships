@@ -1,3 +1,4 @@
+import { sfx } from '../audio/Sfx.js';
 import * as THREE from 'three';
 
 /**
@@ -256,6 +257,8 @@ export class RacePowerUps {
     const src = this.shipOf(from);
     if (!src) return;
     const start = src.position.clone().setY(src.position.y + 1.4);
+    // each attack has its own launch sound; the slash leaves on the sword's down-stroke
+    sfx.play(`${kind}Go`, src.position, { delay: kind === 'slash' ? SLASH_DELAY * 0.7 : 0 });
     src.parts?.onAttack?.(kind); // e.g. the Coffin Boat's rider draws his sword and swings
     if (kind === 'punch') {
       this.shots.push({ kind, from, target, t: 0, hit: false, arm: this.#arm() });
@@ -310,6 +313,7 @@ export class RacePowerUps {
     const tship = this.shipOf(target);
     const fromName = from === mp.id ? 'You' : mp.nameOf(from);
     // everyone sees the hit
+    sfx.play(`${kind}Hit`, at);
     if (kind === 'flame') this.#burstFire(at);
     if (kind === 'smoke') this.#burstSmoke(at);
     if (kind === 'punch') this.#burstPunch(at);
@@ -416,6 +420,7 @@ export class RacePowerUps {
         if (dx * dx + dz * dz > PU.pickRadius ** 2) continue;
         o.gone = PU.respawn;
         o.g.visible = false;
+        sfx.play('chime', p);
         for (let i = 0; i < 10; i++) this.fx.spawn(p, V((Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8), { life: 0.6, s0: 0.5, s1: 1.2, color: 0xffd060, add: true, drag: 2 });
         // only the one who drives that racer hands out the attack
         const bot = mp.isHost ? mp.remotes.get(r.id) : null;

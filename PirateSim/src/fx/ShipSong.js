@@ -1,3 +1,4 @@
+import { sfx } from '../audio/Sfx.js';
 import * as THREE from 'three';
 
 const NOTE_GLYPHS = ['♪', '♫', '♩', '♬'];         // ♪ ♫ ♩ ♬
@@ -91,6 +92,10 @@ export class ShipSong {
     this.master = this.ctx.createGain();
     this.master.gain.value = 1;
     this.master.connect(this.ctx.destination);
+    // the K key mutes everything (audio/Sfx.js)
+    const mute = (m) => { this.master.gain.value = m ? 0 : 1; };
+    if (sfx.muted) mute(true);
+    sfx.onMute.add(mute);
   }
 
   /** Sing one "ship" at `t` (audio time): an "sh" hiss, an "i" vowel at `freq`, cut off by the "p". */

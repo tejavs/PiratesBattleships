@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -85,6 +86,7 @@ export class StormLeap {
       this.charge = 0;
     } else if (!down && this.charging) {
       this.charging = false;
+      sfx.play('whoosh');
       this.launch();
     }
   }

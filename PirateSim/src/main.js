@@ -1,4 +1,7 @@
+import { setupEmbed } from './ui/Embed.js';
+import { quality, LEVELS } from './ui/Quality.js';
 import * as THREE from 'three';
+import { sfx } from './audio/Sfx.js';
 
 // loading screen (index.html #loading): follows every texture/model load until the first batch is in
 {
@@ -50,9 +53,9 @@ import { CrewRepair } from './ship/CrewRepair.js';
 import { ShipCollisions } from './ship/ShipCollisions.js';
 
 // ---------- renderer / scene / camera
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+// graphics quality (ui/Quality.js): antialias and the ocean grid are fixed at load, the rest is live
+const renderer = new THREE.WebGLRenderer({ antialias: quality.settings.antialias, powerPreference: 'high-performance' });
+quality.attach(renderer); // pixel ratio + size
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
 document.body.appendChild(renderer.domElement);
@@ -63,7 +66,7 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 // ---------- world
 const waves = new WaveField();
 const sky = new Sky();
-const ocean = new Ocean(waves, sky, renderer);
+const ocean = new Ocean(waves, sky, renderer, { resolution: quality.settings.oceanRes });
 scene.add(sky, ocean);
 
 let time = 0;
@@ -119,6 +122,13 @@ const controller = new ShipController(ship, waves, effects, rig);
 const fish = new FishStorm({ scene, ship, waves, effects, renderer, controller, camera });
 const storm = new Storm({ scene, sky, ocean, waves, ship, effects, camera, renderer, controller, fish });
 const shipHud = new ShipHud(controller, storm, fish);
+quality.onChange((level, auto) => {
+  storm.rain.setIntensity(storm.rain.intensity ?? 0); // redraw with the new rain density
+  if (auto) shipHud.toast(`Graphics lowered to ${LEVELS[level].label} to keep things smooth`, 3);
+});
+// sounds: positioned from the camera; our own ship's hits are "in your ear"
+sfx.setListener(camera);
+ship.onDamage(({ amount, cause }) => { if (amount >= 1 && cause !== 'poison') sfx.play('hit', null, { volume: Math.min(1, 0.5 + amount / 20) }); });
 fish.onMessage = (t) => shipHud.toast(t, 3);
 // Dawn's Storm Leap: hold G to charge, release to leap forward
 const burst = new StormLeap({ scene, ship, controller, effects, waves, renderer });
@@ -229,6 +239,8 @@ battery.onFire = (i, pos, dir) => mp.active && net.send('fire', { side: 'bow', i
 bowCannon.onFire = (pos, dir) => mp.active && net.send('fire', { side: 'bow', i: 0, p: r3(pos), d: r3(dir), v: r3(controller.velocity), kind: 'big' });
 loveBeam.onFire = (pos, dir) => mp.active && net.send('fx', { kind: 'heart', p: pos.toArray().map((v) => +v.toFixed(2)), d: dir.toArray().map((v) => +v.toFixed(4)) });
 const game = { mode: 'menu', orbit: 0 };
+// inside the itch.io iframe: no page scrolling from game keys, focus-lost card, fullscreen button
+setupEmbed({ playing: () => game.mode !== 'menu' });
 const HUD_IDS = ['hud', 'shiphud', 'health'];
 const setHudVisible = (on) => HUD_IDS.forEach((id) => (document.getElementById(id).style.display = on ? '' : 'none'));
 const setHelp = (battle) => {
@@ -332,6 +344,7 @@ window.addEventListener('keydown', (e) => {
     menu.showScoreboard(true);
   }
   if (e.code === 'KeyH') hud.classList.toggle('hidden');
+  if (e.code === 'KeyK' && !e.repeat) shipHud.toast(sfx.toggleMute() ? '🔇 Sound off (K)' : '🔊 Sound on (K)', 1.5);
   if (game.mode !== 'free') return; // world tweaks are free-roam only
   if (e.code === 'KeyT' && !e.repeat) shipHud.toast(`Weather: ${storm.cycle()}`, 2);
   if (e.code === 'KeyM' && !e.repeat) fish.summonMonster();
@@ -355,7 +368,9 @@ window.addEventListener('resize', () => {
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
-  const dt = Math.min(timer.getDelta(), 0.1);
+  const rawDt = timer.getDelta();
+  const dt = Math.min(rawDt, 0.1);
+  if (game.mode !== 'menu' && !menu.paused) quality.sample(rawDt); // Auto quality watches the frame rate
   // battles share one clock so every player sees the same waves
   time = game.mode === 'mp' && mp.active ? mp.gameTime() : time + dt;
 

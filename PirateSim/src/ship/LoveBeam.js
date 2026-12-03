@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const PINK = 0xff4fb8;
 
@@ -29,7 +30,7 @@ export class LoveBeam {
     effects.heartGeo ??= heartGeometry();
     effects.heartMat ??= new THREE.MeshStandardMaterial({ color: PINK, emissive: PINK, emissiveIntensity: 1.6, roughness: 0.3, toneMapped: false });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.fire(); }
     });
   }
 

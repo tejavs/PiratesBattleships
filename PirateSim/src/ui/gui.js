@@ -58,8 +58,12 @@ export function createGui({ waves, ocean, sky, rig, buoys, ship, controller, sto
       fship.add(shipSong, 'sound').name("Queen's Melody singing");
       fship.add(shipSong, 'volume', 0, 1, 0.05).name('singing volume');
     }
-    fship.add(st, 'export').name('Export ship .glb');
-    const statusCtrl = fship.add(st, 'status').name('export status').disable();
+    // dev only: writes the ship to Art/models (needs the Vite dev server)
+    let statusCtrl = null;
+    if (import.meta.env.DEV) {
+      fship.add(st, 'export').name('Export ship .glb');
+      statusCtrl = fship.add(st, 'status').name('export status').disable();
+    }
     fship.close();
   }
 
@@ -132,10 +136,17 @@ export function createGui({ waves, ocean, sky, rig, buoys, ship, controller, sto
     ff.close();
   }
 
-  const fd = gui.addFolder('Debug');
-  fd.add(buoys, 'visible').name('floating test crates');
-  fd.close();
+  if (import.meta.env.DEV) {
+    const fd = gui.addFolder('Debug');
+    fd.add(buoys, 'visible').name('floating test crates');
+    fd.close();
+  }
   for (const f of [fw, fwater, fs, fc]) f.close(); // keep the panel short; Ship stays open
+  // public builds: a collapsed "Settings" tab, so the game isn't half hidden behind sliders
+  if (!import.meta.env.DEV) {
+    gui.title('⚙ Settings');
+    gui.close();
+  }
 
   return gui;
 }

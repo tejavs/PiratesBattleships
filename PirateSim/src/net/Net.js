@@ -23,6 +23,27 @@ export class Net {
     return this.ws?.readyState === 1;
   }
 
+  /**
+   * connect(), but patient: a free host (Render) puts an idle server to sleep and takes up to a
+   * minute to wake it. Pokes /healthz over HTTP (that wakes it) and retries the socket every few
+   * seconds. onWait(seconds) is called while waiting. Gives up after `timeout` ms.
+   */
+  async connectPatiently({ onWait = () => {}, timeout = 75000 } = {}) {
+    const t0 = Date.now();
+    const health = SERVER_URL.replace(/^ws/, 'http').replace(/\/ws(\?.*)?$/, '/healthz');
+    let poked = false;
+    for (;;) {
+      try {
+        return await this.connect();
+      } catch (e) {
+        if (e.fatal || Date.now() - t0 > timeout) throw e;
+        if (!poked) { poked = true; fetch(health, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); }
+        onWait(Math.round((Date.now() - t0) / 1000));
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  }
+
   connect() {
     if (this.connected) return Promise.resolve();
     this.id = null;
@@ -41,7 +62,7 @@ export class Net {
         try { msg = JSON.parse(ev.data); } catch { return; }
         if (msg.t === 'outdated') {
           ws.onerror = null;
-          reject(new Error('A newer version of the game is out - reload the page to play online.'));
+          reject(Object.assign(new Error('A newer version of the game is out - reload the page to play online.'), { fatal: true }));
           return;
         }
         if (msg.t === 'hello') {

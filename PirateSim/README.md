@@ -285,7 +285,10 @@ Shoot enemies with your broadsides; the attacker scores a sinking. Two game mode
   and back over the line. The next gate glows (ring + light beam). The race bar shows track/lap/gate,
   place, time, an arrow and distance to the next gate, and the standings; a minimap (top left, turns with
   you) shows the lane, islands, gates and every racer. Leave the lane and the rough water slows you to
-  ~55%; islands are solid. Use **`V`** (Flame Boost) on the straights.
+  ~55%; islands are solid. More than 6 m past the buoys, or sailing the wrong way, for **3 s** puts you
+  back on the lane (a warning counts down): at the nearest point before your next gate, facing the right
+  way. Hull and cooldowns are kept. Use **`V`** (Flame Boost) on the straights. Each race attack has its
+  own sound (ice shimmer/crack, fire roar, rubber stretch + punch, spray hiss, sword swish).
 - The sea is calmer in a race (`RACE.calm`: half-height, shorter waves - these are boats, not galleons).
 - No cannons and no ram damage; sink (lightning) and you restart just before your last gate. Once the
   winner finishes, the others get 60 s; then the round ends with times and points (1st = number of
@@ -467,6 +470,18 @@ sound, and test strike buttons. Templates live in `src/weather/presets.js`.
   the monster. Creature textures: `tools/gen_fish_textures.py` -> `Art/textures/fish/`.
 
 **Camera:** `C` cycles Follow ship → Free orbit → Fly, `F` goes to fly mode and back, `R` resets, `H` hides help.
+
+**Sound:** `K` turns all sound on/off (saved). Cannons, explosions, splashes, hits, specials, sinking, the race
+countdown, power-ups and results all have synthesized sounds, placed left/right and fading with distance.
+
+**In a web page (itch.io):** game keys never scroll the page; if you click outside the game a
+*Click to keep playing* card appears (held keys are released); the ⛶ button (top left) toggles fullscreen.
+Public builds show the settings panel collapsed and without the dev-only GLB export / Debug tools.
+
+**First visit / settings:** a *How to play* card opens the first time (and from the main menu's ❔ button).
+The main menu's **Graphics** picker sets Low / Medium / High, or Auto (default): Auto steps down a level
+if the game runs under ~40 fps while you play. Low/Medium lower the render resolution, the ocean mesh
+and the rain; switching changes the ocean mesh, so it reloads the page.
 - Follow: drag to look around the ship, mouse wheel to zoom. The camera turns with the ship (toggle in Ship settings).
 - Free orbit: drag rotate, right-drag pan, wheel zoom, WASD move, Q/E down/up, Shift fast.
 - Fly: click to capture the mouse, WASD fly, Q/E down/up, Esc to release.
@@ -511,6 +526,8 @@ src/
   game/RemoteShip.js other players' ships (interpolated) + name tags
   game/BotShip.js    computer-controlled ships (simulated by the host)
   ui/Menu.js         title menu, join, lobby + mods, pause, scoreboard, results, sunk screen + spectate bar
+  ui/HowToPlay.js    first-visit controls card       ui/Quality.js  graphics quality (Low/Medium/High/Auto)
+  audio/Sfx.js       synthesized sound effects (sfx.play(name, pos)), K mute
   ship/mergeStatic.js  merges a ship's static parts (fewer draw calls)
   ship/shipTypes.js  selectable ships, GLB loading, measured hull shapes
   ship/dawn/        the Golden Dawn: hull shape, materials, builder (buildDawn.js)

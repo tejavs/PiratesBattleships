@@ -34,20 +34,36 @@ Racer handling evened out 2026-12-02 (simulated laps within 0.7 s). Rider redesi
 - ✅ `Dockerfile`, `.dockerignore`, `fly.toml` (1 always-on 256 MB machine, health check).
 - ✅ Tested locally: origin/version/flood rules, host + join + battle start in two tabs.
 
-### Deploy steps (need your Fly.io account)
-1. Install flyctl: `powershell -Command "iwr https://fly.io/install.ps1 -useb | iex"`, then `fly auth signup` / `fly auth login`.
-2. In the project folder: `fly launch --no-deploy --copy-config` (keeps fly.toml; pick a name if `piratesim-rooms` is taken).
-3. `fly deploy`. Check `https://<app>.fly.dev/healthz` shows `{"ok":true,...}`.
-4. If the app name changed, edit `.env.itch` → `VITE_WS_URL=wss://<app>.fly.dev/ws`.
-5. `npm run build:itch`, upload `release/pirate-sim-itch.zip` to a Restricted itch page, host + join from two networks.
-Cost: one shared-cpu 256 MB machine running all the time is a few US$ a month (check Fly's current pricing).
+### Deploy on Render (chosen 2026-12-03: free)
+Free web service: no card; sleeps after ~15 min idle, first connect then waits up to a minute. The game copes:
+`Net.connectPatiently` pokes `/healthz` to wake it and retries for 75 s, showing "⏳ Waking up the game server…".
+1. Push the repo (with the latest `PirateSim/` from `E:\Games\Web\PirateSim`) to GitHub.
+2. render.com → sign in with GitHub → New → **Web Service** → pick the repo.
+3. Settings: **Root Directory** `PirateSim` · **Runtime/Language** Docker · **Instance type** Free ·
+   **Health Check Path** `/healthz` (Advanced). No env vars needed (Render sets PORT; the server reads it).
+4. Deploy, then open `https://<name>.onrender.com/healthz` → `{"ok":true,"protocol":10,...}`.
+5. Put `VITE_WS_URL=wss://<name>.onrender.com/ws` in `.env.itch`, `npm run build:itch`, upload the zip.
+Updates: pushing to GitHub redeploys the server automatically (auto-deploy); bump PROTOCOL when needed.
 
-## Phase 4 — Fit the game to the itch page (few h)
-- Resize/DPR handling, fullscreen button, "click to play" overlay for focus/pointer lock.
-- Check every key the game uses works inside the itch iframe (Space/E race attacks, arrows, Esc pause).
-- Hide dev-only tools (GLB export, full settings panel) in the public build.
-- Invite links (`?join=CODE`) only exist for LAN; on itch the iframe can't see the page URL, so keep code + Copy.
-- Done when: battles and races play well at 1280×720 and fullscreen in Chrome + Firefox.
+### Alternative: Fly.io (paid, always on)
+1. `iwr https://fly.io/install.ps1 -useb | iex`, `fly auth signup`, add a card.
+2. `fly launch --no-deploy --copy-config` (say no to databases), `fly deploy`, check `/healthz`.
+3. `.env.itch` → `VITE_WS_URL=wss://<app>.fly.dev/ws`.
+
+## Pre-launch polish (2026-12-03)
+- ✅ Sound effects (`src/audio/Sfx.js`, K mutes everything).
+- ✅ First-visit "How to play" card + ❔ menu button (`src/ui/HowToPlay.js`).
+- ✅ Graphics quality Low/Medium/High/Auto on the main menu (`src/ui/Quality.js`).
+- To do (you + a second computer): two-human LAN test of last ship standing, first-to-N and a race.
+
+## Phase 4 — Fit the game to the itch page ✅ (2026-12-03)
+- ✅ `src/ui/Embed.js`: Space/arrows/Page keys never scroll the itch page; "Click to keep playing" card when the
+  game loses the keyboard mid-game (held keys released); ⛶ fullscreen button top-left.
+- ✅ Public build: the settings panel starts collapsed ("⚙ Settings"); "Export ship .glb" and the Debug folder are dev-only.
+- ✅ Resizing / pixel ratio handled by `ui/Quality.js` + the resize handler; How to play card covers first-time focus.
+- ✅ Tested from the zip in a tall host page with a 1280×720 iframe: no missing files, keys don't scroll the page,
+  focus card shows/hides, panel collapsed, no export/debug.
+- itch settings to use: viewport 1280×720, "Fullscreen button" on, "Mobile friendly" off (keyboard only).
 
 ## Phase 5 — Copyright clean-up (names ✅, new riders to do)
 - ✅ Ships, specials, files, sail lettering, emblem colours (2026-12-01).

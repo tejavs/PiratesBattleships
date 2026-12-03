@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 /**
  * Ember Skiff's Flame Boost: press V and both engines roar - the exhaust fire triples, the skiff
@@ -16,7 +17,7 @@ export class FlameBoost {
     this.remotes = new Set();  // remote ships showing a boost
     this.onFire = null;        // () => void   multiplayer
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('whoosh'); this.fire(); }
     });
   }
 
@@ -46,6 +47,7 @@ export class FlameBoost {
 
   /** Someone else's skiff boosts: show it (their own game moves the ship). */
   startRemote(ship) {
+    sfx.play('whoosh', ship?.position);
     ship.boost = 1;
     this.remotes.add(ship);
     FlameBoost.burst(this.effects, ship);

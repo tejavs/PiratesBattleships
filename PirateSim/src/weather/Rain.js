@@ -1,3 +1,4 @@
+import { quality } from '../ui/Quality.js';
 import * as THREE from 'three';
 
 const MAX_DROPS = 12000;
@@ -84,7 +85,7 @@ export class Rain extends THREE.LineSegments {
   setIntensity(v) {
     this.intensity = v;
     this.visible = v > 0.02;
-    this.geometry.setDrawRange(0, Math.floor(MAX_DROPS * v) * 2);
+    this.geometry.setDrawRange(0, Math.floor(MAX_DROPS * v * quality.settings.rain) * 2); // graphics quality
   }
 
   /** wind: world vector the rain is blown along (m/s). flash: 0..1 lightning brightness. */

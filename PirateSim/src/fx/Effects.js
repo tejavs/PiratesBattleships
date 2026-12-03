@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const G = 9.81;
 const base = import.meta.env.BASE_URL + 'textures/fx/';
@@ -56,6 +57,7 @@ export class Effects {
 
   /** Flash + smoke at a muzzle. dir = unit firing direction, carrier = ship velocity. */
   muzzleBlast(pos, dir, carrier) {
+    sfx.play('cannon', pos);
     this.spawn({ pos, vel: carrier, life: 0.14, size0: 2.5, size1: 5, texture: this.tex.flash, additive: true, drag: 0 });
     for (let i = 0; i < 10; i++) {
       const v = dir.clone().multiplyScalar(3 + Math.random() * 9)
@@ -82,6 +84,7 @@ export class Effects {
 
   /** Fiery explosion: flash, fireballs, debris, smoke (big cannonball impact). */
   bigBlast(pos, scale = 1) {
+    sfx.play('blast', pos, { scale });
     const fire = [0xfff0b0, 0xffb040, 0xff6020, 0xff3010];
     for (let i = 0; i < 26 * scale; i++) {
       const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar((8 + Math.random() * 12) * scale);
@@ -108,6 +111,7 @@ export class Effects {
 
   /** Torpedo: runs straight and level just under the surface, leaving a bubble wake. */
   fireTorpedo(pos, dir, owner = 'local', speed = 32) {
+    sfx.play('torpedo', pos);
     const mesh = new THREE.Mesh(this.torpedoGeo ??= new THREE.CapsuleGeometry(0.28, 2.2, 4, 10).rotateX(Math.PI / 2), this.ballMat);
     mesh.position.copy(pos);
     mesh.position.y = Math.min(pos.y, -0.9);
@@ -135,6 +139,7 @@ export class Effects {
 
   /** Pink sparkle burst where a heart lands. */
   heartBurst(pos) {
+    sfx.play('chime', pos, { volume: 0.6 });
     for (let i = 0; i < 26; i++) {
       this.spawn({
         pos: pos.clone(), vel: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(16),
@@ -157,6 +162,7 @@ export class Effects {
   }
 
   splash(pos, scale = 1) {
+    sfx.play('splash', pos, { scale, volume: Math.min(1, 0.4 + scale * 0.4) });
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * 2.5;

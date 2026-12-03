@@ -11,6 +11,7 @@ multiplayer messages, bots). The player-facing docs (controls, modes, ship list)
 - **Races:** a separate menu (Race Mode) and lobby; one-man ships only (`racer: true`; `RACE_SHIPS` / `BATTLE_SHIPS` in `shipTypes.js`, `RACE_SHIPS` in `server/rooms.js`). Buoy-lane tracks (`RaceCourse.js`: `TRACKS` + seeded random), laps, minimap.
 - **Frost Cycle** (`frost`): ice bicycle racer (`ship/frost/`: bike in `buildFrost.js`, IK-posed rider in `rider.js`, world-space ice road in `iceTrail.js`); V = Frost Sprint (FlameBoost with `def.boostName` + `parts.onBoost`). Bots alternate the racers (`raceBotShip`).
 - **Smoke Trike** (`trike`): amphibious military trike racer (`ship/trike/`: trike in `buildTrike.js`, IK rider in `rider.js` reusing `frost/rider.js`'s `solve`/`aim`, world-space smoke + spray in `smokeFx.js`); V = Smoke Screen (FlameBoost with `boostName`; `parts.onBoost` drops a smoke wall).
+- **Race lane reset** (`Race.#watchLane`): off the lane by `RACE_OFF_LIMIT` (6 m) or heading against the course tangent (dot < -0.35, after the first gate) for `RESET_AFTER` (3 s) moves our racer to `RaceCourse.resetPoint(passed, pos)`: the centre line nearest to us, clamped between the last gate passed and 14 m short of the next (no gate skipping). Bots aren't reset (they steer by `aimPoint`).
 - **Race power-ups** (`game/RacePowerUps.js`, owned by `Race`): golden orbs between the gates give one attack per pickup, by boat (`attackOf`: trike smoke, skiff flame, dinghy punch, frost freeze, raft slash). Space/E throws it at the nearest racer ahead. Synced with `fx` kind `pu` {a, target}; the target's driver applies the hit (`controller.stun` with `frozenBy = 'pu'`, which is not sent as stone/aura; `slowOf()` feeds `trackFactor` for frozen sea and smoked bots).
 - **Coffin Boat** (`raft`): throne-boat racer (`ship/raft/`: boat, sail, candles + embers in `buildRaft.js`, IK rider in `rider.js`; bow wave reuses `dinghy/sprayFx.js`). Layout follows the reference sheet: throne just in front of the mast (`TZ`/`MZ`), sail above the rider, two bow-corner candles, flared gold horns on the mast top and yard ends, a low rail aft. The great sword is `makeSword()` in `rider.js` (one on his back, one in his hand shown only while swinging). V = Ghost Wind; race attack Phantom Slash (`slash`): `RacePowerUps.#launch` calls `ship.parts.onAttack?.(kind)`, which starts the rider's draw-and-cut (`SWING` 0.75 s, right-hand key poses), and the slash projectile waits `SLASH_DELAY` (0.36 s) so it leaves on the down-stroke. Any boat can implement `parts.onAttack` to animate its own attack.
 - **Driftwood Dinghy** (`dinghy`): rowing-boat racer (`ship/dinghy/`: boat + oar stroke cycle in `buildDinghy.js`, IK rower in `rower.js`, splashes + bow wave in `sprayFx.js`). The boat sits `LIFT` above the waterline so the sea surface does not cover its interior. V = Oar Rush (FlameBoost with `boostName`).
@@ -96,6 +97,10 @@ src/
     RemoteShip.js     interpolated other player's ship + name tag
     BotShip.js        host-simulated computer ship (extends RemoteShip): AI, physics, broadcasts as the bot
   net/Net.js          websocket client, server clock sync
+  audio/Sfx.js        sound effects: `sfx.play(name, worldPos?)`, synthesized recipes, distance + pan, K mute
+  ui/HowToPlay.js     first-visit controls card (`pirate.seenHelp`)
+  ui/Embed.js         iframe helpers: no scroll keys, focus-lost card, fullscreen button
+  ui/Quality.js       graphics quality: pixel ratio, ocean grid, rain; Auto drops a level under ~40 fps
   ui/                 Menu (title/lobby/pause/scoreboard/results, sunk screen + spectate bar), ShipHud, lil-gui debug panel
 tools/                Python texture cutters/generators, recolor_emblems.py, optimize_textures.py, zip-dist.mjs
 Art/                  served as the web root (shipped): models/ (meshopt GLB), textures/ (WebP)
@@ -529,6 +534,9 @@ When an atlas is **replaced** with a new layout, all its crop boxes must be re-m
 
 ## 10. Gotchas
 
+- **Sounds:** add a recipe to `RECIPES` in `audio/Sfx.js` and call `sfx.play('name', pos)` where the effect happens. Hook the *effect* (Effects.muzzleBlast, splash...) rather than the input, so other players' actions make sound too; a special's `startRemote` needs its own `sfx.play`. The same sound plays at most every 45 ms (a broadside fires 6 at once).
+- **Auto quality** ignores hidden/unfocused tabs and frames over 0.25 s; otherwise a throttled background tab looks like a slow PC and lowers the graphics for good.
+
 - **`THREE.MathUtils.smoothstep(x, min, max)` needs `min < max`.** For a falling edge, use `1 - smoothstep(...)`.
 - **Shader patches:** three's chunks are `#include <name>` *with angle brackets*. Replacing `'#include name'` silently does nothing.
 - **Python scripts:** write file-editing Python scripts to a file and run them with `PYTHONUTF8=1`. Bash heredocs choke on emoji and unicode, and Windows Python defaults to cp1252 (it once truncated `index.html`).
@@ -562,4 +570,4 @@ When an atlas is **replaced** with a new layout, all its crop boxes must be re-m
 - G specials for the Red Tempest, Crimson Sovereign and Queen's Melody.
 - The Golden Dawn atlas has no lawn panel; `grass.png` is from the old pack.
 - Remote ships currently rebuild their whole model when the player switches ship in the lobby. That's fine for now, but there are no LODs.
-- Sound effects exist only for storms (`StormAudio`) and the Queen's Melody's singing (`ShipSong`, its own AudioContext); the specials, cannons and the monster are silent. A shared audio module would be worth it before adding more.
+- Sound: `audio/Sfx.js` covers cannons, blasts, splashes, hits, specials, sinking, race countdown/power-ups and results. Still silent: the sea monster, lightning strikes (storm ambience has thunder), ramming. `StormAudio` and `ShipSong` keep their own AudioContexts but follow the K mute.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -29,7 +30,7 @@ export class SunfireCannon {
     this.onFire = null;    // (aim [x,y,z] ship-local) => void   multiplayer
     this.onHit = null;     // (owner, amount) => void   our ship hit by someone's beam
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.fire(); }
     });
   }
 
@@ -63,6 +64,7 @@ export class SunfireCannon {
 
   /** Someone else's Dawn firing (visuals + their beam can hit our ship). */
   startRemote(ship, owner, aim) {
+    sfx.play('magic', ship?.position);
     if (ship.parts.sunfire) this.#start(ship, owner, aim ? new THREE.Vector3(...aim) : null);
   }
 

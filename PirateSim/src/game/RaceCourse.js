@@ -153,6 +153,30 @@ export class RaceCourse {
     return { x: pos.x, z: pos.z, h: Math.atan2(d.x, d.z) };
   }
 
+  /**
+   * Where a racer who left the lane or turned round is put back: on the centre line at the point
+   * nearest to them, but never past their next gate (no skipping) or behind the last one they
+   * passed; facing along the course.
+   */
+  resetPoint(passed, pos) {
+    const N = this.path.length, L = this.length, gc = this.gateCount;
+    const nextGi = this.gateIdx[passed % gc];
+    const prevGi = passed > 0 ? this.gateIdx[(passed - 1) % gc] : nextGi;
+    let seg = (this.cum[nextGi] - this.cum[prevGi] + L) % L;
+    if (passed === 0) seg = 0; // still behind the start line: go to just before it
+    const i = this.nearest(pos);
+    let f = (this.cum[i] - this.cum[prevGi] + L) % L; // metres along the course from the last gate
+    if (f > seg + (L - seg) / 2) f = 8;               // behind the last gate (sailed backwards)
+    f = THREE.MathUtils.clamp(f, Math.min(8, seg * 0.3), Math.max(seg - 14, 0));
+    if (passed === 0) f = -15;
+    let j = prevGi; // walk the centre line to that distance
+    const target = (this.cum[prevGi] + f + L) % L;
+    j = this.cum.findIndex((c, k) => k < N && c >= target);
+    if (j < 0) j = 0;
+    const p = this.path[j], t = this.tangents[j];
+    return { x: p.x, z: p.z, h: Math.atan2(t.x, t.z) };
+  }
+
   /** Index of the centre-line sample nearest to pos. */
   nearest(pos) {
     let best = 0, bd = Infinity;

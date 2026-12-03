@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -82,7 +83,7 @@ export class DreadAura {
     this.localId = 'local';
     this.stunnedShips = null;  // () => [PirateShip] other stunned ships to crackle (multiplayer)
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.fire();
+      if (e.code === 'KeyV' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('magic'); this.fire(); }
     });
     window.addEventListener('resize', () => this.resolution.set(window.innerWidth, window.innerHeight));
   }
@@ -116,6 +117,7 @@ export class DreadAura {
 
   /** Someone else's Red Tempest (visuals; the blast can stun our ship). */
   startRemote(ship, owner) {
+    sfx.play('magic', ship?.position);
     this.#start(ship, owner);
   }
 

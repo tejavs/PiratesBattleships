@@ -51,11 +51,11 @@ export class TrikeFx {
   }
 
   /** A puff of smoke at p (world), moving with v. */
-  puff(p, v, { size0 = 0.7, size1 = 3.6, life = 3.2, shade = 0.86 } = {}) {
+  puff(p, v, { size0 = 0.7, size1 = 3.6, life = 3.2, shade = 0.86, alpha = 1 } = {}) {
     const q = this.puffs[this.k = (this.k + 1) % this.puffs.length];
     q.s.position.copy(p);
     q.v.copy(v);
-    Object.assign(q, { life, max: life, size0, size1, spin: (Math.random() - 0.5) * 0.6 });
+    Object.assign(q, { life, max: life, size0, size1, alpha, spin: (Math.random() - 0.5) * 0.6 });
     q.s.material.rotation = Math.random() * Math.PI * 2;
     q.s.material.color.setScalar(shade + Math.random() * 0.1);
     q.s.visible = true;
@@ -71,7 +71,7 @@ export class TrikeFx {
   /** Smoke Screen: a thick wall of smoke behind the trike. */
   screen(trike, stacks) {
     const back = new THREE.Vector3(-Math.sin(trike.rotation.y), 0, -Math.cos(trike.rotation.y));
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < 36; i++) {
       const at = trike.position.clone().addScaledVector(back, 2 + Math.random() * 8);
       at.x += (Math.random() - 0.5) * 6; at.z += (Math.random() - 0.5) * 6;
       at.y = (trike.body?.position.y ?? 0) + 0.8 + Math.random() * 2.5;
@@ -87,12 +87,12 @@ export class TrikeFx {
    */
   update(dt, { stacks, wheels, vel, throttle, speed, waterY }) {
     // smoke: a steady billow out of both stacks
-    this.acc += dt * (10 + throttle * 16);
+    this.acc += dt * (7 + throttle * 11); // toned down: it hid the track from the rider and the camera
     while (this.acc >= 1) {
       this.acc -= 1;
       for (const s of stacks) {
         const v = new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.4 + Math.random() * 0.8, (Math.random() - 0.5) * 0.6).addScaledVector(vel, 0.15);
-        this.puff(s, v, { size0: 0.8 + throttle * 0.2, size1: 3.6 + throttle * 1.6 + Math.random() * 1.5, life: 3.2 + Math.random() * 1.6, shade: 0.72 });
+        this.puff(s, v, { size0: 0.7 + throttle * 0.15, size1: 2.8 + throttle * 1.1 + Math.random() * 1.2, life: 2.4 + Math.random() * 1.2, shade: 0.72, alpha: 0.7 });
       }
     }
     for (const q of this.puffs) {
@@ -106,7 +106,7 @@ export class TrikeFx {
       const size = q.size0 + (q.size1 - q.size0) * Math.sqrt(t);
       q.s.scale.set(size, size, 1);
       q.s.material.rotation += q.spin * dt;
-      q.s.material.opacity = Math.min(1, t * 8) * (1 - t) ** 0.8;
+      q.s.material.opacity = Math.min(1, t * 8) * (1 - t) ** 0.8 * (q.alpha ?? 1);
     }
     // spray: rooster tails behind the rear tyres, a bow wave off the front one
     if (speed > 1.5) {

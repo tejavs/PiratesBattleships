@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from '../audio/Sfx.js';
 
 const FIRE_COLORS = [0xffe08a, 0xffa030, 0xff5a1a, 0xff3010];
 const DEG = Math.PI / 180;
@@ -24,7 +25,7 @@ export class SnakeFire {
     this.onBreathe = null;   // (duration) => void          multiplayer
     this.onBurned = null;    // (owner, amount) => void     our ship burned by someone's fire
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyG' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) this.breathe();
+      if (e.code === 'KeyG' && !e.repeat && !(e.target instanceof HTMLInputElement) && this.ready) { sfx.play('whoosh'); this.breathe(); }
     });
   }
 
@@ -50,6 +51,7 @@ export class SnakeFire {
 
   /** Someone else's Viper breathing fire (visuals + it can burn our ship). */
   startRemote(ship, duration, owner) {
+    sfx.play('whoosh', ship?.position);
     this.#start(ship, duration, owner);
   }
 

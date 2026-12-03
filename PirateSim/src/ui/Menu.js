@@ -1,3 +1,6 @@
+import { quality, LEVELS } from './Quality.js';
+import { howToPlay } from './HowToPlay.js';
+import { sfx } from '../audio/Sfx.js';
 import './menu.css';
 import { DEFAULT_SETTINGS } from '../game/Multiplayer.js';
 import { shipType, BOT_SHIP, RACE_SHIPS, BATTLE_SHIPS, raceBotShip } from '../ship/shipTypes.js';
@@ -152,7 +155,9 @@ export class Menu {
 
   async #connect() {
     try {
-      await this.net.connect();
+      // a sleeping free-tier server can take up to a minute to wake: keep the player posted
+      await this.net.connectPatiently({ onWait: (s) => this.#error(`⏳ Waking up the game server… ${s}s (free servers nap when nobody's playing; up to a minute)`) });
+      this.#error('');
       return true;
     } catch (e) {
       this.#error(e.message);
@@ -204,7 +209,18 @@ export class Menu {
       <div class="menu-hint" style="margin:-4px 0 8px">One-man ships only: race round a buoy track against friends and bots.</div>
       ${lanUrl ? `<div class="lan-link">📶 Play on the same Wi-Fi: <a href="${lanUrl}" target="_blank" rel="noopener">${lanUrl}</a>
         <button class="menu-btn secondary small" id="m-lan">📋 Copy</button></div>` : ''}
+      <div class="menu-row" style="margin-top:6px;align-items:center">
+        <button class="menu-btn secondary small" id="m-help">❔ How to play</button>
+        <label class="menu-hint" style="margin:0;display:flex;gap:6px;align-items:center">Graphics
+          <select id="m-quality">${[['auto', `Auto (${LEVELS[quality.level].label})`], ...Object.entries(LEVELS).map(([v, l]) => [v, l.label])]
+            .map(([v, l]) => `<option value="${v}" ${quality.mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      </div>
       <div class="menu-error">${esc(message)}</div>`);
+    this.root.querySelector('#m-help').onclick = () => howToPlay.show();
+    this.root.querySelector('#m-quality').onchange = (e) => {
+      if (quality.set(e.target.value)) location.reload(); // the ocean grid / antialiasing are built at load
+    };
+    howToPlay.showFirstTime();
     this.root.querySelector('#m-lan')?.addEventListener('click', (e) => this.#copy(lanUrl, e.currentTarget, '📋 Copy'));
     const name = this.root.querySelector('#m-name');
     name.addEventListener('input', () => localStorage.setItem('pirate.name', name.value));
@@ -372,6 +388,7 @@ export class Menu {
 
   showResults(winnerId, room) {
     this.screen = 'results';
+    sfx.play(winnerId === this.mp?.id ? 'win' : 'chime');
     this.#hideOut();
     const w = room.players.find((p) => p.id === winnerId);
     const you = winnerId === this.net.id;
