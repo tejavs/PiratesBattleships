@@ -39,6 +39,10 @@ const HTML = `
       [k('A', 'D'), 'turn the wheel left / right'],
       [k('↑', '↓', '←', '→'), 'same as W A S D'],
       [k('Enter'), 'repair a wrecked ship (Free Roam)'],
+      [k('Enter'), 'dock / cast off when alongside a pier, slowly (Free Roam)'],
+      [k('E'), 'moored: go ashore · ashore: board the ship, ride a bubble bike, a seahorse, a park ride or the tide train, get off'],
+      [k('W', 'A', 'S', 'D'), 'ashore: walk (Shift run, Space jump)'],
+      [k('X'), 'ashore: quick exit, straight back aboard the ship'],
     ])}</div>
     <div><h3>💥 Battle</h3>${rows([
       [k('Q', 'E'), 'fire the left / right broadside'],

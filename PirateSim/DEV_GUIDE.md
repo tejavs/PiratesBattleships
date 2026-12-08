@@ -7,6 +7,7 @@ multiplayer messages, bots). The player-facing docs (controls, modes, ship list)
 **State of the game (1 Dec 2026):**
 - **Ships:** eight playable ships (Red Tempest, Golden Dawn, Crimson Sovereign, Iron Admiral, Serpent's Kiss, Queen's Melody, Black Requiem, Abyss Diver sub). Each has its own G and/or V special (the Abyss Diver also dives and fires torpedoes). Every damaging V special now does at least 15% (Aura, Soul Siphon, Black Hole, Tide Grip at 15%; Sunfire 50%, bow cannon 30%, Bow Battery 12% a shell × 3); Love Beam does none (petrify). Ships collide and can ram; hulls regenerate (crew repairs).
 - **Modes:** free roam with weather presets and a sea monster, plus multiplayer battles.
+- **Free-roam islands (§5b):** Bubble Archipelago, Giant's Garden and Canal City. Dock with Enter, go ashore with E, walk with WASD, X for a quick exit to the helm. The Bubble Archipelago has root bridges, bubble bikes and rideable park rides; Giant's Garden has the giants' duel, the Hourly Volcano, a lake, Wax Sculptor's house and the candle cake with three wax-coated captives. Canal City is a canal city behind a great waterfall wall, climbing a cone of houses to the Great Fountain on its summit drum, with seahorses that swim the canals and a water ramp, Grand Shipyard and Dock 1, Tide Station's tide train loop, Scrapper's House and Scrap Island.
 - **Battles:** up to 8 ships (players + bots), with *Last ship standing* (lives) or *First to N sinkings*.
 - **Races:** a separate menu (Race Mode) and lobby; one-man ships only (`racer: true`; `RACE_SHIPS` / `BATTLE_SHIPS` in `shipTypes.js`, `RACE_SHIPS` in `server/rooms.js`). Buoy-lane tracks (`RaceCourse.js`: `TRACKS` + seeded random), laps, minimap.
 - **Frost Cycle** (`frost`): ice bicycle racer (`ship/frost/`: bike in `buildFrost.js`, IK-posed rider in `rider.js`, world-space ice road in `iceTrail.js`); V = Frost Sprint (FlameBoost with `def.boostName` + `parts.onBoost`). Bots alternate the racers (`raceBotShip`).
@@ -83,7 +84,7 @@ src/
   ship/
     shipTypes.js      SHIP_TYPES registry + model loading (GLB/FBX)
     PirateShip.js     the ship object: setType(), buoyancy, damage, petrify, animation
-    ShipController.js sailing/sub physics, input, broadside fire, aim assist hook ({ ai: true } for bots). Handling knobs in `params`: `turnRate` 19 deg/s, `rudderSpeed` 85, `turnResponse` 2.4, `turnDrag` 0.22 (speed lost hard over), `accel` 0.6 / `decel` 0.38; steerage floor 0.4; in irons keeps 15% drive
+    ShipController.js sailing/sub physics, input, broadside fire, aim assist hook ({ ai: true } for bots). Handling knobs in `params`: `turnRate` 19 deg/s, `rudderSpeed` 85, `turnResponse` 2.4, `turnDrag` 0.22 (speed lost hard over), `accel` 0.6 / `decel` 0.38; steerage floor 0.4; in irons keeps 45% drive
     loft.js parts.js mergeStatic.js   procedural building blocks
     dawn/ sovereign/ viper/ melody/ requiem/ warden/ skiff/   <shape, materials, builder> per procedural ship (skiff/ also has captain.js, exhaust.js; frost/ has rider.js, iceTrail.js; trike/ has rider.js, smokeFx.js; dinghy/ has rower.js, sprayFx.js; raft/ has rider.js)
     melody/melodyBow.js   3D queen head figurehead, crowns, candy cane, sweet sticks (canvas-striped textures)
@@ -91,7 +92,9 @@ src/
     serpents.js       Serpent's Kiss's standing serpents
     StormLeap.js SnakeFire.js LoveBeam.js SunfireCannon.js BowCannon.js BowBattery.js FlameBoost.js DreadAura.js SoulSiphon.js BlackHole.js TideGrip.js   ship specials
     CrewRepair.js     passive hull regen: waits `delay` s after the last health loss, then +`rate`%/s (REPAIR_RATES)
-    ShipCollisions.js ship-vs-ship: capsule hulls, push apart, speed/yaw response, ram damage (cause 'ram')
+    ShipCollisions.js ship-vs-ship: capsule hulls, push apart, speed/yaw response, ram damage (cause 'ram'); `statics()` pushes owned ships off island circles
+  world/              free-roam islands (see §5b): World.js, Docking.js, canvasTex.js, sabaody/, littlegarden/, water7/
+  crew/               Pirate.js (the helm / on-foot pirate), OnFoot.js (walking, bikes, rides, X quick exit)
   game/
     Multiplayer.js    battle logic: remotes, hits, sinking, respawn, elimination/spectating, fx relay, monster sync, bot hooks
     RemoteShip.js     interpolated other player's ship + name tag
@@ -136,6 +139,7 @@ Debug globals on `window`:
 - Ship and play: `ship controller effects rig storm fish`
 - Multiplayer and UI: `net mp menu game`. Also handy: `mp.room`, `mp.remotes`, `mp.bots`, `mp.settings`, `mp.aliveCount`.
 - Specials: `burst snakeFire loveBeam sunfire bowCannon battery aura blackHole room soul`; ambient fx: `shipSong`; regen: `repair`; ship collisions: `collisions` (`collisions.params`)
+- Islands: `world` (`world.islands[0]` Bubble Archipelago, `[1]` Giant's Garden, `[2]` Canal City: `.train`, `.fountain`), `pirate`, `docking`, `onFoot`
 
 ---
 
@@ -228,6 +232,111 @@ Copy the `sovereign/` or `viper/` folder as a template.
 2. Add a `kind: 'model'` entry and tune `bow`, `length` and `waterline` until it sits right.
 3. `loadShipModels` normalises the orientation and scale, then measures the hull by raycasting, so `ship.hull` comes for free.
 4. Paddle wheels can be cut out of a single mesh with the `paddleWheels` field (`splitPaddleWheels` in `shipTypes.js`). Each entry gives `center`, `radius` and `minAbsZ` in model units.
+
+---
+
+## 5b. Free-roam islands (`src/world/`)
+
+`World` (`world/World.js`) builds the islands for free roam (`new Sabaody(...)`, `new LittleGarden()`)
+and is what the rest of the game talks to: `update`, `setActive`, `colliders()` (ship statics),
+`heightAt(x, z)` (ground height or `null` for water), `waterLevel(x, z)` (swim height, `null` on
+land), `placeAt` (place-name toasts), `nearest`,
+`applyQuality`, and `onEvent(kind, text, pos, strength, island)` (main.js turns `erupt`/`clash` into
+toasts and camera shake).
+
+**An island object provides:** `name`, `radius`, `center` (Vector2), `group`, `update(dt, time)`,
+`colliders` `[{x,z,r}]` (circles that push the ship off, no damage; `ShipCollisions.statics()`),
+`heightAt(x, z)` (`null` = water), `placeAt`, `docks` `[{ name, pierStart, pierEnd, side, deckY,
+width }]`, `rides`, `bikeSpots`, `solids` `[{x,z,r}]` (blockers for walking), `labels`
+`[{ name, x, z, r }]` and `onEvent`. Add a new island by writing a class with these fields and
+adding it in `World`.
+
+**Docking** (`world/Docking.js`): states `sea` → `docking` (a short glide onto the berth) →
+`moored`. `berth(dock)` gives the mooring spot; `blocked()` (main.js: while on foot) and `paused()`
+gate it. While moored the controller is disabled (the crew has the helm). `onAshore` starts
+`OnFoot`.
+
+**On foot** (`crew/OnFoot.js`): `start(x, z, heading, home)` puts the `Pirate` on the ground and
+points `CameraRig.setTarget` at him (`walker = true`); `stop()` hands the camera back to the ship
+and main.js re-seats him at the helm. Keys: WASD/Shift/Space, `E` = `#interact` (ship / bike / ride),
+`X` = `quickBoard()` (also the `#back-to-ship` button, shown only while ashore). A 0.3 s `lock`
+after `start` stops the E that went ashore from re-boarding at once.
+
+**Sabaody** (`world/sabaody/`): `SABAODY_CENTER` (0, 700), radius 600, 14 `GROVES`, `BRIDGES`
+between the walkable ones. Park rides expose `marker`, `board()`, `finished()`, `end()` and `pose`.
+Rides sit tangentially to the grove trunk, and park/stage groves use `edgeRoots` so roots stay out
+of the rides.
+
+**Giant's Garden** (`world/littlegarden/LittleGarden.js`): `LITTLE_GARDEN_CENTER` (950, 150). The
+layout follows a top-down map and is all constants at the top of the file:
+
+- `A`, `B`: the oval's half-sizes; `shoreS(x, z)` is 0 at the centre and 1 on the lumpy coast.
+- `AX` / `N`: the skulls' shared slant and its normal; `SKULLS`, `ARENA` (their midpoint),
+  `CAMPS` (58 m from each skull towards the arena, `dir` points at the arena).
+- `VOLCANOES` `[x, z, radius, height]`, the first is the Hourly Volcano (`this.crater`,
+  `this.lavaGlow`); the others smoke lightly (`smallCraters`).
+- `LAKE` (ellipse, `lakeS < 1` inside: `heightAt` returns `null`), `CAKE`, `HOUSE`, `LANDING`
+  (where the pier meets the west beach), `TRAILS` (including `CAKE_BEND` round the second skull),
+  `CLEAR` (clearings). `jungleMask` and `groundHeight` derive the jungle and terrain from these.
+- The duel: `FIGHT_TIME` 90 s → `walk-out` → `rest` (`REST_TIME` 22 s) at `seats[camp]` → `walk-in`.
+  The volcano erupts at each change. Giants never damage anything.
+- `Giant` (`Giant.js`) takes `{ height, weapon, girth, ... }`; `girth` (Bram 1.45) widens the
+  torso, legs and shoulders and adds a belly.
+- `waxFigure(kind)` (`WaxFigures.js`): `'swordsman'`, `'navigator'`, `'princess'`, human scale,
+  origin at the feet, facing +Z; the cake places them at 1.4× on its second tier.
+
+**Canal City** (`world/water7/Water7.js`): `WATER7_CENTER` (-1000, 250), `radius` 560 (covers the
+tide train loop). Everything is laid out in local polar coordinates from constants at the top:
+
+- **Heights and radii:**
+  - Lower town `Y0` 4, from r 200 to the quay edge at r 300 (304 at the station platform).
+  - The great wall at r 200, rising to Main Street `Y1` 36 (r 160..200).
+  - The cone (`cone(r)`) climbs from `Y1` at r 160 to `Y2` 72 at the drum (`DRUM_R` 55).
+  - The summit plaza is `Y3` 86.
+- **Canals and water:**
+  - Ring canal r 255..270 at sea level.
+  - Main Street canal r 168..180, water at `C1W` 34.5.
+  - `FALLS` (45/135/225/315°) is the water line: a chute down the cone (`CHUTE_HW`), a waterfall
+    from an arch in the wall at `FALL_Y` (`#waterfalls`: a ribbon mesh plus spray and mist), a
+    sea-level fall canal (r 200..255), then a canal to the sea.
+  - `RAMP` (180°) is the bulls' water ramp, running from the ring canal up through a gap in the
+    wall to the Main Street canal.
+- **Stairs:** `WALL_STAIRS` (90/270/330°, r 200→252) and `DRUM_STAIRS` (90/270°, r 55→92).
+- **Walls:** `#walls` builds the wall and the drum as open cylinder strips (`ringWall`), with
+  gaps for the stairs and the ramp, plus the numbered `BUTTRESSES` with their crane jibs.
+- **Houses on the cone:** they stand on the downhill side (`cone(r + d/2)`) and are tall enough
+  to bury their uphill side. The house rows leave ring streets free at r ~91 and ~154; chute
+  bridges sit on those streets and on Main Street (r 164).
+- **Scrapper's House islet:** `FRANKY` is the house and its flat plateau (`flat` 30). `#scrapHeight`
+  eases from the plateau into Scrap Island's mound. `scrapPile(..., avoid)` keeps junk off the
+  plateau. `frankyHouse()` returns `update` and `dynamic` for the windmill.
+- `surf(x, z)` is the single source of truth: `{ land, water }`. The terrain is one polar mesh
+  (720 × ~170) sampled from it, with ε-pairs at every boundary so walls and canal sides come out
+  sheer. `#water()` builds the raised water from `waterLevelLocal`.
+- `heightAt` checks, in order: walk segments (pier, Scrap Island walkway), `#bridgeAt` (arched
+  decks: `bridges` [{cx, cz, ax, az, half, hw, base, arch}]), Scrap Island's mound, Dock 1's slabs,
+  then `surf().land`. `waterLevel(x, z)` returns the swim height (0 for sea-level water, the
+  raised canal / ramp height, `null` on land) or `undefined` beyond the island. It also adds a
+  swim-only surface up each waterfall (the sheet, then a tunnel through the wall from `FALL_Y` up to
+  `C1W`) that the water mesh never draws, so bulls can climb the falls and on up the chutes.
+- Houses and lamps are instanced (one mesh each, per-instance colour), kept out of stairs, the
+  ramp, canal bridges and landmark zones; each house is a walking solid. Everything static is
+  merged with `mergeStatic`; animated things (train, cranes, water, fx, instanced meshes) are
+  listed in `this.dynamic`. **`mergeStatic` would merge an InstancedMesh as a single copy: always
+  add instanced meshes to the dynamic set.**
+- `SeaTrain` (`SeaTrain.js`): closed `CatmullRomCurve3` (first point = where the nose stops),
+  `WAIT` 16 s, then a lap with `ACC`/`VMAX`; cars placed by arc length. Its ride has
+  `ready()` (only boardable while waiting) and `finished()` (back after a lap). Pillars standing in
+  the sea get ship colliders.
+
+**Swimmers and timed rides (OnFoot):** a `bikeSpots` entry may carry `make()` to build its own
+vehicle. If the vehicle's `userData.water` is true (the seahorse) OnFoot swims it with
+`#swim`: it only moves where `world.waterLevel` is not null (and the level doesn't jump), follows
+the raised water up ramps (pitching with `rotation.x`, order `YXZ`), and E hops off onto the
+nearest walkable spot within ~6 m (`#landingSpot`). `userData` also sets `seat`, `seatDrop`,
+`pose`, `reach`, `prompt`, `ridePrompt` and `animate(dt, time, speed)`. `World.waterLevel` asks
+each island, else falls back to "sea wherever there's no land". A ride with `ready()` is skipped
+while not ready, and the pirate is told it's out on its run.
 
 ---
 
@@ -558,6 +667,11 @@ When an atlas is **replaced** with a new layout, all its crop boxes must be re-m
 - **Textures are `.webp` in code, `.png` in tools.** Tools write PNG masters to `ArtSource/textures/`; nothing reaches the game until `tools/optimize_textures.py` runs. A new texture referenced as `foo.png` in code won't load.
 - **The `build_*_textures.py` scripts write the original emblem colours.** Run `tools/recolor_emblems.py` after them.
 - **Asset URLs must be relative** (`import.meta.env.BASE_URL + ...`, never a leading `/`): the itch build runs from a subfolder (`base: './'`). Dev-only endpoints (`/__lan`, `/__save-model`) must stay behind `import.meta.env.DEV`.
+- **`const pirate` must be created right after `world`** in main.js: callbacks wired in between use it (TDZ error otherwise).
+- **Islands in a hidden browser pane run at ~2 fps.** For tests, step `world.update`, `onFoot.update` and `docking.update` by hand from the console. The How to Play card swallows Enter while open.
+- **Don't lower `camera.far` below ~22000** when filming islands from afar: the sky dome (radius ~21 km) gets clipped and the sky turns black.
+- **Polar meshes wind backwards easily.** With rings of increasing r and angle increasing counter-clockwise, triangles are `(a, b, a+1)` / `(b, b+1, a+1)` (a = this ring, b = next angle); the other order faces down and is culled.
+- **Don't set `scene.fog = null`** to look at an island from far away: `Storm.update` reads `scene.fog.color` every frame. Lower the fog density instead.
 - **`hud.wreckText = ''` (not `null`) hides the wreck banner.** `null` falls back to the free-roam "Press Enter to repair" text whenever the ship is wrecked.
 
 ---

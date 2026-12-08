@@ -61,10 +61,22 @@ export class CameraRig {
   }
 
   #applyModeSettings() {
+    const walker = !!this.target?.walker;
     this.orbit.enablePan = this.mode === 'orbit';
-    this.orbit.minDistance = this.mode === 'follow' ? 12 : 3;
-    this.orbit.maxDistance = this.mode === 'follow' ? 300 : 4000;
+    this.orbit.minDistance = this.mode === 'follow' ? (walker ? 2.5 : 12) : 3;
+    this.orbit.maxDistance = this.mode === 'follow' ? (walker ? 60 : 300) : 4000;
   }
+
+  /** Follow something else (the ship, or the pirate on foot: an object with `walker = true`). */
+  setTarget(t) {
+    this.target = t;
+    this.#applyModeSettings();
+    if (this.mode !== 'follow') this.setMode('follow');
+    this.reset();
+  }
+
+  /** Height the follow camera rides at: a walker's feet, else the ship's waterline (or flight height). */
+  #followY(t) { return t.walker ? t.position.y : (t.air ?? 0); }
 
   setMode(mode) {
     if (mode === this.mode || (mode === 'follow' && !this.target)) return;
@@ -82,7 +94,7 @@ export class CameraRig {
       }
       if (mode === 'follow') {
         this.#syncFollow();
-        this.orbit.target.copy(this.target.position).setY(FOLLOW_HEIGHT);
+        this.orbit.target.copy(this.target.position).setY(this.target.walker ? this.target.position.y + 1.6 : FOLLOW_HEIGHT);
         if (prev === 'fly') this.reset();
       } else {
         // put the orbit target in front of where we are looking
@@ -99,7 +111,7 @@ export class CameraRig {
 
   #syncFollow() {
     if (!this.target) return;
-    this._lastPos.copy(this.target.position).setY(this.target.air ?? 0);
+    this._lastPos.copy(this.target.position).setY(this.#followY(this.target));
     this._lastYaw = this.target.rotation.y;
   }
 
@@ -107,6 +119,15 @@ export class CameraRig {
     if (this.target && this.mode !== 'orbit') {
       if (this.mode === 'fly') this.setMode('follow');
       const t = this.target;
+      if (t.walker) { // on foot: close behind the shoulder
+        const off = new THREE.Vector3(0, 3.2, -7.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), t.rotation.y);
+        this.orbit.target.copy(t.position).setY(t.position.y + 1.6);
+        this.camera.position.copy(this.orbit.target).add(off);
+        this.#syncFollow();
+        this.camera.lookAt(this.orbit.target);
+        this.orbit.update();
+        return;
+      }
       // small boats (the race skiff) get the camera closer in; galleons keep the full offset
       const k = THREE.MathUtils.clamp((t.hull?.halfLength ?? 14) / 14, 0.24, 1);
       const off = FOLLOW_OFFSET.clone().multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), t.rotation.y);
@@ -126,11 +147,11 @@ export class CameraRig {
     if (this.mode === 'follow') {
       // carry the camera along with the ship's movement (and turning)
       const t = this.target;
-      const now = t.position.clone().setY(t.air ?? 0); // rise with a ship in the air
+      const now = t.position.clone().setY(this.#followY(t)); // rise with a ship in the air / climb with a walker
       const delta = new THREE.Vector3().subVectors(now, this._lastPos);
       this.camera.position.add(delta);
       this.orbit.target.add(delta);
-      if (this.followTurn) {
+      if (this.followTurn && !t.walker) {
         const dYaw = t.rotation.y - this._lastYaw;
         const off = new THREE.Vector3().subVectors(this.camera.position, this.orbit.target);
         off.applyAxisAngle(new THREE.Vector3(0, 1, 0), dYaw);

@@ -39,6 +39,7 @@ export class ShipCollisions {
       cooldown: 1.2,      // s between damaging knocks of the same pair
     };
     this.bodies = () => [];
+    this.statics = () => []; // [{ x, z, r }] fixed obstacles (islands), set by the world
     this.onRam = null;    // (body, amount) => void (camera shake / toast for our ship)
     this.cool = new Map();
   }
@@ -84,6 +85,27 @@ export class ShipCollisions {
         this.#push(A, nx, nz, overlap * shareA, contact);
         this.#push(B, -nx, -nz, overlap * shareB, contact);
         this.#ram(A, B, nx, nz, closing, contact);
+      }
+    }
+    // static shores (island roots, piers): circles that push our own ships out, no damage
+    const statics = this.statics();
+    if (!statics.length) return;
+    for (const A of list) {
+      if (!A.b.owned) continue;
+      for (const c of statics) {
+        const reach = A.half + A.r + c.r;
+        if (Math.abs(A.x - c.x) > reach || Math.abs(A.z - c.z) > reach) continue;
+        const dx = A.bx - A.ax, dz = A.bz - A.az;
+        const len2 = dx * dx + dz * dz;
+        const s = len2 > 1e-9 ? THREE.MathUtils.clamp(((c.x - A.ax) * dx + (c.z - A.az) * dz) / len2, 0, 1) : 0;
+        const px = A.ax + dx * s, pz = A.az + dz * s;
+        let nx = px - c.x, nz = pz - c.z;
+        const d = Math.hypot(nx, nz) || 1e-4;
+        const overlap = A.r + c.r - d;
+        if (overlap <= 0) continue;
+        nx /= d; nz /= d;
+        this.#push(A, nx, nz, overlap, new THREE.Vector3(px - nx * A.r, 0.8, pz - nz * A.r));
+        A.x += nx * overlap; A.z += nz * overlap; A.ax += nx * overlap; A.az += nz * overlap; A.bx += nx * overlap; A.bz += nz * overlap;
       }
     }
   }

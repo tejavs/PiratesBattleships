@@ -51,6 +51,11 @@ import { SoulSiphon } from './ship/SoulSiphon.js';
 import { ShipSong } from './fx/ShipSong.js';
 import { CrewRepair } from './ship/CrewRepair.js';
 import { ShipCollisions } from './ship/ShipCollisions.js';
+import { SHIP_TYPES } from './ship/shipTypes.js';
+import { World } from './world/World.js';
+import { Pirate } from './crew/Pirate.js';
+import { Docking } from './world/Docking.js';
+import { OnFoot } from './crew/OnFoot.js';
 
 // ---------- renderer / scene / camera
 // graphics quality (ui/Quality.js): antialias and the ocean grid are fixed at load, the rest is live
@@ -219,6 +224,68 @@ collisions.bodies = () => {
   }
   return list;
 };
+// ---------- free-roam islands (world/) and the pirate at the helm (crew/)
+const world = new World(scene, { quality });
+const pirate = new Pirate();
+// island happenings: eruptions get a toast, a giant's blow shakes the camera - if you're close enough to see it
+world.onEvent = (kind, text, pos, strength = 1, island) => {
+  if (game.mode !== 'free') return;
+  const focus = onFoot.active ? (onFoot.riding ?? pirate).getWorldPosition(new THREE.Vector3()) : ship.position;
+  const d = Math.hypot(focus.x - pos.x, focus.z - pos.z);
+  if (kind === 'erupt' && d < island.radius + 500) shipHud.toast(text, 4);
+  if (kind === 'erupt' && d < island.radius) fish.shake = Math.max(fish.shake, 0.5);
+  if (kind === 'clash' && d < 160) fish.shake = Math.max(fish.shake, strength * 0.35 * (1 - d / 160));
+};
+collisions.statics = () => world.colliders();
+const docking = new Docking({ scene, ship, controller, world, isFree: () => game.mode === 'free', paused: () => menu.paused });
+docking.onChange = (state, dock) => {
+  if (state === 'moored') shipHud.toast(`⚓ Made fast at ${dock.name}`, 3);
+  if (state === 'sea' && dock) shipHud.toast('⛵ Cast off! Fair winds.', 2.5);
+};
+const onFoot = new OnFoot({ scene, pirate, world, rig, camera, ship, say: (t) => docking.say(t), onToast: (t, s) => shipHud.toast(t, s) });
+docking.blocked = () => onFoot.active;
+docking.onAshore = () => {
+  // step onto the pier beside the ship, facing the grove
+  const d = docking.dock, b = docking.berth(d);
+  onFoot.start(d.pierStart.x + b.fx * b.along, d.pierStart.z + b.fz * b.along, b.heading + Math.PI, { dock: d });
+};
+onFoot.onBoard = () => { onFoot.stop(); shipHud.toast('🚢 Back aboard', 2); };
+const _wheelPos = new THREE.Vector3();
+let pirateShipType = null;
+/** Stand the pirate behind the wheel of big ships (racers carry their own rider; GLB ships have no deck wheel). */
+function placePirate() {
+  if (onFoot.active) return; // ashore: OnFoot moves him
+  if (pirateShipType === ship.type && pirate.parent === ship.body) return;
+  pirateShipType = ship.type;
+  pirate.removeFromParent();
+  const def = SHIP_TYPES.find((t) => t.id === ship.type);
+  const wheel = ship.parts?.wheel;
+  if (!def || def.racer || def.kind === 'model' || !wheel?.parent) return;
+  ship.body.updateMatrixWorld(true);
+  ship.body.worldToLocal(wheel.getWorldPosition(_wheelPos));
+  pirate.position.set(_wheelPos.x, _wheelPos.y - 1.25, _wheelPos.z - 0.75);
+  pirate.rotation.set(0, 0, 0);
+  pirate.scale.setScalar(1);
+  pirate.pose = 'helm';
+  ship.body.add(pirate);
+}
+let placeName = null;
+function updateWorld(dt) {
+  world.update(dt, time);
+  if (game.mode !== 'free' && onFoot.active) onFoot.stop();
+  onFoot.setVisible(world.active);
+  docking.update(dt);
+  onFoot.update(dt, time, waterHeightAt);
+  const shipPanel = document.getElementById('shiphud');
+  if (shipPanel) shipPanel.style.visibility = onFoot.active ? 'hidden' : ''; // sails/rudder mean nothing ashore
+  if (game.mode === 'free') {
+    const focus = onFoot.active ? (onFoot.riding ?? pirate).getWorldPosition(_wheelPos) : ship.position;
+    const here = world.placeAt(focus.x, focus.z);
+    if (here !== placeName) { placeName = here; if (here) shipHud.toast(`🫧 ${here}`, 3); }
+  }
+  placePirate();
+  if (pirate.parent && !onFoot.active) pirate.animate(dt, time, { heel: ship.body.rotation.z, turn: THREE.MathUtils.clamp((controller.rudder ?? 0) / 35, -1, 1), speed: Math.abs(controller.speed ?? 0) });
+}
 collisions.onRam = (b, amount) => { if (b.ship === ship) fish.shake = Math.max(fish.shake, Math.min(1, 0.35 + amount / 15)); };
 repair.rate = () => (mp.active ? mp.settings.regen ?? 'normal' : repair.freeRate);
 soul.targets = () => (mp.active ? mp.soulTargets() : []);
@@ -249,6 +316,8 @@ const setHelp = (battle) => {
 };
 
 function resetShip() {
+  onFoot.stop();
+  docking.reset();
   ship.position.set(0, 0, 0);
   ship.rotation.y = 0;
   Object.assign(controller, { heading: 0, speed: 0, yawRate: 0, rudder: 0, sail: 0.5, sailTarget: 0.5 });
@@ -281,6 +350,7 @@ function resetShip() {
 
 function enterMenu() {
   game.mode = 'menu';
+  world.setActive(false);
   ship.repair(); // the title-screen ship is always afloat
   ship.sink = 0;
   shipHud.wreckText = null;
@@ -298,7 +368,9 @@ function enterMenu() {
 
 function startFreeRoam() {
   game.mode = 'free';
+  world.setActive(true);
   resetShip();
+  shipHud.toast("🫧 Bubble Archipelago lies dead ahead · 🦕 Giant's Garden off to port · ⛲ Canal City to starboard", 5);
   controller.setEnabled(true);
   setHudVisible(true);
   setHelp(false);
@@ -312,6 +384,7 @@ function startFreeRoam() {
 
 function startBattle() {
   game.mode = 'mp';
+  world.setActive(false);
   menu.hide();
   setHudVisible(true);
   gui.hide(); // the host's mods decide the world in a battle
@@ -399,6 +472,7 @@ renderer.setAnimationLoop((timestamp) => {
   ocean.update(camera);
   sky.update(camera, time);
   updateBuoys(dt);
+  updateWorld(dt);
   effects.update(dt, time);
   storm.update(dt, time);
   fish.update(dt, time);
@@ -422,4 +496,4 @@ renderer.setAnimationLoop((timestamp) => {
 });
 
 // handy for debugging from the browser console
-Object.assign(window, { scene, camera, waves, ocean, sky, ship, controller, effects, rig, storm, fish, net, mp, menu, game, burst, snakeFire, loveBeam, sunfire, bowCannon, battery, boost, aura, blackHole, room, soul, shipSong, repair, collisions });
+Object.assign(window, { scene, camera, waves, ocean, sky, ship, controller, effects, rig, storm, fish, net, mp, menu, game, world, pirate, docking, onFoot, burst, snakeFire, loveBeam, sunfire, bowCannon, battery, boost, aura, blackHole, room, soul, shipSong, repair, collisions });

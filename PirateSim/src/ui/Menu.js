@@ -68,6 +68,14 @@ export class Menu {
     this.out.className = 'hidden';
     document.body.appendChild(this.out);
     this.outKey = '';
+    // ← / → (or A / D) cycle the ship picker on the main and race menus
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || (this.screen !== 'main' && this.screen !== 'race') || !this.visible) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      const id = { ArrowLeft: '#s-prev', KeyA: '#s-prev', ArrowRight: '#s-next', KeyD: '#s-next' }[e.code];
+      const btn = id && this.root.querySelector(id);
+      if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+    });
 
     net.on('error', (m) => this.#error(m.message));
     mp.onRoom = (room) => { if (this.screen === 'lobby' || this.screen === 'join' || this.screen === 'wait') this.showLobby(room); };
@@ -114,10 +122,10 @@ export class Menu {
     const one = list.length < 2;
     return `
       <div class="ship-pick">
-        <button class="arrow" id="s-prev" title="Previous ship" ${one ? 'disabled' : ''}>◀</button>
+        <button class="arrow" id="s-prev" title="Previous ship (← / A)" ${one ? 'disabled' : ''}>◀</button>
         <div class="ship-name"><small>${label} ${i + 1}/${list.length}</small><b>${esc(t.name)}</b>
           <span>${esc(t.blurb)}</span>${this.modelsReady ? '' : '<span class="menu-hint">Loading more ships…</span>'}</div>
-        <button class="arrow" id="s-next" title="Next ship" ${one ? 'disabled' : ''}>▶</button>
+        <button class="arrow" id="s-next" title="Next ship (→ / D)" ${one ? 'disabled' : ''}>▶</button>
       </div>`;
   }
 

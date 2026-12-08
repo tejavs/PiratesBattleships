@@ -178,7 +178,7 @@ export class ShipController {
   /** 0..1 sailing efficiency for the angle between the bow and where the wind blows toward. */
   static efficiency(angleDeg) {
     const a = angleDeg * DEG;
-    return (0.78 + 0.22 * Math.sin(a)) * (1 - 0.85 * ss(angleDeg, 112, 152)); // in irons: barely creeping
+    return (0.78 + 0.22 * Math.sin(a)) * (1 - 0.55 * ss(angleDeg, 112, 152)); // in irons: slow, but she still makes way
   }
 
   static pointName(angleDeg) {

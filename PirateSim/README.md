@@ -28,7 +28,8 @@ After running any texture tool, run `python tools/recolor_emblems.py` (after a `
 The game opens on a **title menu**:
 
 - **Free Roam** - sail alone with everything: all weathers (`T`), the sea monster (`M`), fish
-  bursts (`B`), and the full settings panel.
+  bursts (`B`), and the full settings panel. Three islands to moor at and explore on foot (see
+  [Free-roam islands](#free-roam-islands)).
 - **Host Battle** - creates a room with a 5-character **code** and opens the lobby. The lobby
   shows the code and the address friends should open. As host you pick the **mods**:
   weather (or 🎲 random: it changes every 40 seconds), *sea beasts spawn at random* (+ how often), fish rain, lightning strikes ships,
@@ -374,6 +375,90 @@ cannons only (no G/V specials), but every weapon - including Snake Fire, the Sun
 bow cannon and the Love Beam - works on them. The host's game simulates the bots; if the host
 leaves, the next player takes them over.
 
+## Free-roam islands
+
+Free Roam has three islands to sail to, moor at and explore on foot. The start toast points the way:
+*Bubble Archipelago lies dead ahead, Giant's Garden off to port, Canal City to starboard.* Islands are solid to the ship
+(you're pushed off the shore, no damage), and a toast names the place you're near.
+
+**A pirate at the helm.** In free roam an original pirate stands at the wheel (green knotted
+bandana, long dark hair, loose cream shirt, oxblood waistcoat, striped mustard sash, cuffed boots)
+and steers with the ship. He's the character you walk with ashore.
+
+**Docking and going ashore**
+
+- Sail slowly alongside a pier and press **Enter**: the ship glides in, is made fast with mooring
+  lines and rides there. **Enter** again casts off.
+- Moored, press **E** to go ashore. Ashore: **WASD** walk (camera-relative), **Shift** run,
+  **Space** jump, **E** use (board the ship near it, take a bubble bike or a seahorse, a park
+  ride or the tide train, get off).
+- **Quick exit:** press **X**, or click **⛵ Back to ship [X]** at the bottom of the screen, to go
+  straight back to the helm from anywhere on the island (even mid-ride). Then **Enter** to cast off.
+
+**Bubble Archipelago** (around (0, 700))
+
+- 14 giant mangrove groves with numbered trunks, roots, mist and thousands of rising soap bubbles.
+  Walkable groves: 41 (the pier, *GR 41 · BERTH*), 42 (shops), 35 (Harbour Grill), 33 (Bubble Park),
+  34 (the Bubble Dome stage), 13 (the rip-off bar), 1 (the auction house) and 24; the rest are scenery.
+- Arched root bridges join the walkable groves: 41-42, 41-35, 42-13, 13-1, 35-33, 1-24.
+- **Bubble bikes** parked around the groves: press E to ride one across the water between groves.
+- **Bubble Park** has three rides you can board with E at their signs: a **Ferris wheel**, a
+  **swing ride** and a **roller coaster** (a loop with the station at its lowest point; the cars
+  speed up going down and slow on the climbs). The rides stand clear of the trees and roots.
+
+**Giant's Garden** (around (950, 150)), laid out from a top-down map
+
+- A wide, uneven oval of prehistoric jungle (tree ferns and cycads) with a sandy beach all round.
+- **Two sea-serpent skull hills**: long bone domes lying side by side on the same slant, each with
+  a row of dark arched holes down both flanks (the bigger ones face the arena) and a ridge of spines.
+- **The giants' arena** is the meadow between the skulls. **Torvald** (blue, sword) and **Bram**
+  (red, axe, the heavier build) duel there for 90 s, walk back to their camps when the **Hourly
+  Volcano** erupts, rest by their fires for 22 s, then walk back in and fight again. It's a show:
+  they never hurt you or the ship. Each camp has a big fire, a log seat, meat on a spit and bones.
+- **8 reddish volcanoes** around the coast; the big one in the east is the Hourly Volcano (lava,
+  smoke, a screen shake and a toast when it erupts). A **lake** lies in the north-east (water: you
+  can't walk into it).
+- **Wax Sculptor's candle ring**: a three-tier wax cake with drips, a spinning crown throwing wax
+  mist and a striped candle. Three captives stand half coated in wax on its second tier, facing the
+  trail: **Zoro** (in the middle, in a wide stance with a sword raised in each hand and a third in
+  his teeth), **Nami** and **Vivi**.
+- **Wax Sculptor's house** with a "W" over the door and tea laid out on the porch.
+- Trails run from the **landing pier** on the west shore to the arena, and on to the house and the
+  cake (the cake trail bends round the east end of the second skull and passes Bram's camp).
+
+**Canal City** (around (-1000, 250), to starboard of the start)
+
+- The City of Water, built like a giant fountain. A lower town of canals and quays rings a
+  **great stone wall** 32 m high, with seven numbered dock buttresses (1-7) and crane arms
+  leaning out from the top. Four **waterfalls** pour out of arches in the wall. Above the wall,
+  **Main Street** runs round the wall top beside its canal. From there a steep **cone of
+  red-roofed houses** climbs to a stone **drum** with arched windows. Water chutes run down the
+  cone. On the summit plaza is the **Great Fountain**: a wide basin, three bowls each spilling a
+  glassy dome of water, and a tall water spire. Place names: Lower Town, Main Street, Upper
+  Town, The Great Fountain.
+- **Getting up:**
+  - Grand stairs climb the wall at the north, south and south-east (by the landing).
+  - Stairs climb the drum at the north and south.
+  - Two ring streets circle the cone: one just above Main Street and one halfway up.
+  - Stone arch bridges cross the canals, the fall canals and the chutes.
+- **seahorses:** hire one at the **Seahorse Rentals** (by the canal next to the landing; there's
+  a little bull in the shop's tank) or find one waiting in the canals. E to ride. Bulls only swim:
+  canals, the open sea round the city, and the **water ramp** that climbs from the ring canal to
+  the Main Street canal. Bulls can also swim **up the waterfalls**: up the falling water, through the arch and a tunnel in the wall into the Main Street canal, and on up the chutes on the cone. E again hops off when you're beside a quay.
+- **Grand Shipyard** headquarters (clock tower, arcade, the company sign) in the lower town,
+  looking out over **Dock 1**: a dry dock with a ship being built on the slipway, two
+  turning cranes and the *DOCK 1* gate.
+- **Tide Station** and the **Tide Train**: a steam locomotive with paddle wheels and three coaches
+  that waits at the station, then runs a 1.4 km loop of track on pillars out over the sea and back
+  (about 1¾ minutes). Board the open observation car with E while it's in; E gets off.
+- **Scrapper's House**, out on its own grassy islet: a green gabled house with side wings, a big
+  purple-blue tiled onion dome with two turrets and gold portholes, a yellow crescent-moon horn
+  on top and the yellow *SCRAPPER ★ HOUSE* sign. Segmented robot arms stand on the left; a turning
+  lattice windmill and a big disc on wooden scaffolding stand on the right. A plank walkway
+  leads out from the south-west quay. Behind the house the islet becomes **Scrap Island**, a
+  mound of wrecked hulls, masts, crates and an old crane.
+- Moor at the **Canal City landing** pier on the east side.
+
 ## Adding a ship model
 
 Put the `.glb` in `Art/models/` and add an entry to `SHIP_TYPES` in `src/ship/shipTypes.js`:
@@ -383,6 +468,10 @@ game measures the model's deck and hull width by raycasting, so cannonball hits,
 on deck, lightning (strikes the highest points) and buoyancy all work without hand-tuning.
 
 ## Controls
+
+**Islands (free roam):** `Enter` dock / cast off alongside a pier · `E` go ashore when moored, and
+ashore: board the ship, ride a bubble bike, a seahorse, a park ride or the tide train, get off · `WASD` walk (or swim a bull), `Shift` run,
+`Space` jump · `X` (or the *Back to ship* button) quick exit straight back aboard.
 
 **Crew repairs (passive healing):** when your hull hasn't lost any health for a few seconds,
 the crew starts patching the ship up and it regenerates steadily to 100% - you'll see little
@@ -395,7 +484,7 @@ mod (bots repair too); free roam uses Ocean settings → Ship → *crew repairs*
 
 **Handling:** the wheel answers quickly and centres itself when you let go; a hard turn bleeds
 some speed (the rudder drags), you keep a little steerage even when slow, and a ship *in irons*
-(pointing into the wind) still creeps instead of stopping dead. Tunables (`turnRate`,
+(pointing into the wind) still makes way at about a third of full speed instead of stopping dead. Tunables (`turnRate`,
 `turnResponse`, `turnDrag`, `accel`, `decel`) live in `ShipController.params`; turn rate, turn
 response and acceleration are also in Ocean settings → Ship.
 
@@ -429,7 +518,7 @@ The ship panel (bottom right) shows each special's state and recharge countdown.
 | A / D (← →) | turn the wheel to port / starboard (it re-centres when released) |
 | Q / E (`,` / `.`) | fire port (left) / starboard (right) broadside, 4 s reload |
 
-Speed depends on sail and the wind angle: fastest on a beam reach, and you can't sail straight
+Speed depends on sail and the wind angle: fastest on a beam reach, and slowest straight
 into the wind (in irons). The wind blows the same way as the waves (Ocean settings → Waves →
 wind direction). The panel at the bottom right shows speed, sails, rudder, point of sail, a wind
 arrow relative to the bow, and gun reload.
@@ -542,6 +631,19 @@ src/
   ship/BlackHole.js  the Black Requiem's Black Hole (dark vortex that drags ships in)
   ship/TideGrip.js   the Abyss Diver's Tide Grip (blue dome; ships inside float up and drop)
   ship/CrewRepair.js passive hull regen (crew repairs) for players and bots
+  world/World.js     free-roam islands: build, active island, colliders, heightAt, place names, events
+  world/Docking.js   Enter to dock / cast off, mooring lines, E to go ashore
+  world/canvasTex.js canvas textures (bark, grass, planks, stone, stripes, dots, signs)
+  world/sabaody/     Sabaody.js (groves, bridges, walk areas), landmarks.js (auction house, bar, shops,
+                     Harbour Grill, park + rides, stage, pier, bridges, bubble bike), Bubbles.js (instanced bubbles)
+  world/littlegarden/ LittleGarden.js (map layout, terrain, jungle, skulls, volcanoes, lake, camps, cake,
+                     wax house, pier, the giants' duel), Giant.js (Torvald / Bram), WaxFigures.js (the
+                     captives on the cake), Puffs.js (instanced smoke / lava / sparks / wax / fire)
+  world/water7/      Water7.js (wall, cone, drum, waterfalls, canals, water ramp, bridges, houses, landing, bulls, queries),
+                     buildings.js (Grand Shipyard, Dock 1, Tide Station, Scrapper's House, bull shop, bridges,
+                     Great Fountain, Scrap Island junk), SeaTrain.js (track + train + ride), yagara.js (bull)
+  crew/Pirate.js     the free-roam pirate (helm / idle / walk / sit / ride poses)
+  crew/OnFoot.js     walking ashore, bubble bikes, swimming seahorses, park rides / tide train, X quick exit
   ship/ShipCollisions.js ship-to-ship collisions and ramming (capsule hulls)
   ship/sovereign/          the Crimson Sovereign: hull shape, materials, builder (buildSovereign.js)
   ship/viper/         the Serpent's Kiss: hull shape, materials, builder (buildViper.js)
