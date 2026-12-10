@@ -1,0 +1,14 @@
+{
+  "project": "teja-vs/piratesim",
+  "version": "0.1.0",
+  "channel": "private",
+  "files": "dist",
+  "recipe": {
+    "network": {
+      "connect": [
+        "wss://piratebattles.onrender.com",
+        "https://piratebattles.onrender.com"
+      ]
+    }
+  }
+}

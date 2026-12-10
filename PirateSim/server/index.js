@@ -5,7 +5,7 @@
 // Env vars:
 //   PORT              listen port (default 8080)
 //   ALLOWED_ORIGINS   comma list of page origins that may connect, '*' wildcards allowed
-//                     (default: localhost + itch.io). The server's own pages are always allowed.
+//                     (default: localhost, itch.io and Patch's game host). The server's own pages are always allowed.
 //   MAX_PER_IP        open connections per IP (default 12)
 //   MAX_ROOMS         rooms at once (default 200, server/rooms.js)
 import http from 'node:http';
@@ -25,7 +25,7 @@ const types = {
 };
 
 const ORIGINS = (process.env.ALLOWED_ORIGINS
-  || 'http://localhost:*,http://127.0.0.1:*,https://*.itch.zone,https://*.itch.io,https://*.hwcdn.net')
+  || 'http://localhost:*,http://127.0.0.1:*,https://*.itch.zone,https://*.itch.io,https://*.hwcdn.net,https://*.patchusercontent.com')
   .split(',').map((o) => o.trim()).filter(Boolean)
   .map((o) => new RegExp(`^${o.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`, 'i'));
 const originOk = (req) => {
@@ -43,7 +43,10 @@ const rooms = createRoomServer({ log: (m) => console.log('[rooms]', m) });
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (url === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    // readable from any game page (the client pokes it to wake a sleeping free-tier server); the
+    // CORP header lets cross-origin-isolated hosts such as Patch's game window fetch it at all
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
     return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, ...rooms.stats() }));
   }
   if (!hasGame) {

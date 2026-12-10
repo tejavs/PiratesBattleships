@@ -80,6 +80,8 @@ function multiplayerPlugin() {
 export default defineConfig({
   publicDir: 'Art',
   base: './', // relative asset paths: the build also runs from a subfolder (itch.io)
+  // keep the bundled libraries' licence notices (three.js, lil-gui...): dist/THIRD-PARTY-NOTICES.md
+  build: { license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
   // host: true -> other computers on your network can open http://<your-ip>:5173 and join games
   server: { open: true, host: true },
   plugins: [saveModelPlugin(), saveShotPlugin(), multiplayerPlugin()],
