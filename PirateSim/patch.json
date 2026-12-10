@@ -1,7 +1,7 @@
 {
   "project": "teja-vs/piratesim",
-  "version": "0.1.0",
-  "channel": "private",
+  "version": "0.1.1",
+  "channel": "public",
   "files": "dist",
   "recipe": {
     "network": {
